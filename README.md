@@ -15,9 +15,13 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 
 ## 1. Prasyarat (Windows native)
 
-- Python 3.13
+- Python 3.13 (64-bit) + `py` launcher
 - PostgreSQL 17 (service berjalan di `127.0.0.1:5432`), database `arkas_bridge` dan role `arkas_bridge` sudah dibuat
+- **Aplikasi ARKAS desktop terpasang** dan pernah dijalankan di akun Windows ini sehingga `%APPDATA%\Arkas\arkas.db` tersedia (atau atur `ARKAS_DB_DIR`/`ARKAS_DB_FILE`), plus `ARKAS_DB_KEY` dari ARKAS
+- Git for Windows (untuk clone/update)
 - Microsoft Edge (untuk pembuatan PDF BEND26; atau Chrome dengan mengubah `BEND26_BROWSER_CHANNEL`)
+
+> **Instalasi di komputer baru (clone dari GitHub):** ikuti panduan langkah demi langkah di **[`PANDUAN-INSTALASI.md`](PANDUAN-INSTALASI.md)**. Ringkasnya: `git clone` → `siapkan.bat` → isi `.env` → `siapkan.bat` lagi → `jalankan.bat`.
 
 ## 2. Instalasi
 
@@ -28,7 +32,13 @@ py -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Bila Playwright belum punya driver browser: aplikasi memakai Edge yang sudah terpasang (`BEND26_BROWSER_CHANNEL=msedge`), jadi tidak perlu mengunduh Chromium.
+Atau jalankan **`siapkan.bat`** (membuat `.venv`, memasang dependensi, menyiapkan `.env`, lalu menjalankan pemeriksaan lingkungan):
+
+```powershell
+.venv\Scripts\python.exe manage.py periksa_lingkungan
+```
+
+`periksa_lingkungan` memeriksa Python, isi `.env`, paket, `sqlite3.dll` SQLCipher, PostgreSQL + migrasi, file & dekripsi database ARKAS, folder snapshot, dan browser PDF (read-only, tanpa mengubah data). Bila Playwright belum punya driver browser: aplikasi memakai Edge yang sudah terpasang (`BEND26_BROWSER_CHANNEL=msedge`), jadi tidak perlu mengunduh Chromium.
 
 ## 3. Konfigurasi `.env`
 
@@ -220,13 +230,15 @@ C:\arkas-bridge\
 │  ├─ views.py, forms.py, urls.py
 │  ├─ templates\bridge\    # seluruh halaman + template cetak BEND26
 │  ├─ static\bridge\       # app.css, app-ui.js, bku-ui.js (CSS/JS lokal, tanpa CDN)
-│  ├─ management\commands\ # sync_arkas, seed_kelompok, buat_pengguna
+│  ├─ management\commands\ # sync_arkas, seed_kelompok, buat_pengguna, periksa_lingkungan
 │  └─ migrations\
 ├─ skrip\cadangkan_db.py   # backup pg_dump
 ├─ vendor\sqlite3.dll      # DLL SQLCipher (salinan dari ARKAS)
 ├─ acuan\                  # file acuan (tidak diubah)
 ├─ snapshots\              # salinan sementara snapshot ARKAS (otomatis dihapus)
 ├─ staticfiles\            # hasil collectstatic (Whitenoise)
+├─ PANDUAN-INSTALASI.md    # panduan clone & setup di komputer lain
+├─ siapkan.bat             # setup sekali jalan (.venv, dependensi, .env, periksa_lingkungan)
 ├─ jalankan.bat
 ├─ manage.py
 ├─ requirements.txt
