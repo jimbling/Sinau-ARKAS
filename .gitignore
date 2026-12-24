@@ -11,6 +11,9 @@ media/
 .vscode/
 uji_data/
 
+# file acuan internal (panduan desain, PDF, xlsx) — lokal saja, jangan di-commit
+acuan/
+
 # database ARKAS, backup, dan data lokal sensitif (jangan pernah di-commit)
 *.db
 *.db-wal

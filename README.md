@@ -92,7 +92,7 @@ Kata sandi diminta secara interaktif (minimal 8 karakter). Tambahkan `--ubah` un
 
 ## 5a. Tampilan, mode gelap, dan navigasi
 - Seluruh halaman mendukung **light mode dan dark mode** secara penuh; pilihan tersimpan di `localStorage` browser. Tema awal mengikuti preferensi sistem, dan dapat diubah lewat sakelar **Mode Gelap** di bagian bawah sidebar atau di halaman masuk.
-- Sidebar mengikuti acuan desain `acuan/dashboard.png`: kartu profil pengguna, ikon navigasi, item aktif dengan aksen warna utama, sakelar mode gelap, tombol keluar, serta tombol **perkecil/perbesar sidebar** menjadi rail ikon.
+- Sidebar mengikuti acuan desain `acuan/dashboard.png` (file referensi lokal yang tidak ikut di-commit): kartu profil pengguna, ikon navigasi, item aktif dengan aksen warna utama, sakelar mode gelap, tombol keluar, serta tombol **perkecil/perbesar sidebar** menjadi rail ikon.
 - Di layar mobile sidebar menjadi **drawer** dengan tombol menu, backdrop, tutup lewat overlay/tombol X/Escape.
 - Scroll dibuat modern: progress baca di bagian atas halaman, topbar sticky dengan efek blur, scrollbar tipis mengikuti tema, dan tombol kembali ke atas setelah menggulir. Preferensi `prefers-reduced-motion` dihormati (tanpa scroll halus/animasi).
 - Ikon navigasi dan aksi memakai SVG inline lokal (tanpa CDN) sehingga aplikasi tetap siap offline. Komposisi warna tetap memakai palet arkas-bridge: hijau utama, aksen sukses/peringatan/bahaya/informasi, serta versi ungu untuk perubahan anggaran.
@@ -234,7 +234,7 @@ C:\arkas-bridge\
 │  └─ migrations\
 ├─ skrip\cadangkan_db.py   # backup pg_dump
 ├─ vendor\sqlite3.dll      # DLL SQLCipher (salinan dari ARKAS)
-├─ acuan\                  # file acuan (tidak diubah)
+├─ acuan\                  # file acuan lokal (tidak di-commit; diabaikan Git)
 ├─ snapshots\              # salinan sementara snapshot ARKAS (otomatis dihapus)
 ├─ staticfiles\            # hasil collectstatic (Whitenoise)
 ├─ PANDUAN-INSTALASI.md    # panduan clone & setup di komputer lain
