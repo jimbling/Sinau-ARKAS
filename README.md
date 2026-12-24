@@ -17,7 +17,7 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 
 - Python 3.13 (64-bit) + `py` launcher
 - PostgreSQL 17 (service berjalan di `127.0.0.1:5432`), database `arkas_bridge` dan role `arkas_bridge` sudah dibuat
-- **Aplikasi ARKAS desktop terpasang** dan pernah dijalankan di akun Windows ini sehingga `%APPDATA%\Arkas\arkas.db` tersedia (atau atur `ARKAS_DB_DIR`/`ARKAS_DB_FILE`), plus `ARKAS_DB_KEY` dari ARKAS
+- **File database ARKAS (`arkas.db`) + `ARKAS_DB_KEY`** dari ARKAS: pakai `%APPDATA%\Arkas\arkas.db` bila ARKAS terpasang di komputer ini, atau salin `arkas.db` dari komputer lain lalu atur `ARKAS_DB_DIR`/`ARKAS_DB_FILE`. Aplikasi ARKAS desktop tidak wajib terinstal di sini; tanpa ARKAS, data diperbarui dengan menyalin ulang `arkas.db`
 - Git for Windows (untuk clone/update)
 - Microsoft Edge (untuk pembuatan PDF BEND26; atau Chrome dengan mengubah `BEND26_BROWSER_CHANNEL`)
 

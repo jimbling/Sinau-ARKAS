@@ -10,3 +10,11 @@ media/
 .idea/
 .vscode/
 uji_data/
+
+# database ARKAS, backup, dan data lokal sensitif (jangan pernah di-commit)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.dump
