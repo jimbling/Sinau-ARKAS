@@ -1,0 +1,58 @@
+{% load static %}<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Masuk · ARKAS Bridge</title>
+  <script>
+    (function () {
+      try {
+        var k = "arkas-bridge-theme";
+        var t = localStorage.getItem(k);
+        if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'bridge/app.css' %}">
+</head>
+<body>
+<div class="login-wrap">
+  <button class="icon-btn login-theme-toggle" type="button" role="switch" aria-checked="false" data-theme-toggle aria-label="Ubah mode terang atau gelap" title="Ganti mode tampilan">
+    <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path></svg>
+    <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+  </button>
+  <div class="login-card">
+    <div class="logo"><span class="mark">A</span> ARKAS Bridge</div>
+    <div class="sub">Jembatan baca-saja data ARKAS untuk pengendalian pagu &amp; cetak BEND26.</div>
+
+    {% if form.errors %}
+      <div class="alert alert-error mb-16">Nama pengguna atau kata sandi tidak cocok. Silakan coba lagi.</div>
+    {% endif %}
+    {% if next and not user.is_authenticated %}
+      <div class="alert alert-info mb-16">Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'bridge:login' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label for="id_username">Nama pengguna</label>
+        <input class="input" type="text" name="username" id="id_username" autofocus autocomplete="username" required value="{{ form.username.value|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="id_password">Kata sandi</label>
+        <input class="input" type="password" name="password" id="id_password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary" type="submit">Masuk</button>
+    </form>
+    <p class="small muted mt-16 mb-0">Belum ada akun? Jalankan <code>python manage.py buat_pengguna --username nama --peran bendahara</code> di server.</p>
+  </div>
+  <p class="login-foot">ARKAS Bridge · baca-saja data ARKAS · aman &amp; lokal</p>
+</div>
+<script src="{% static 'bridge/app-ui.js' %}"></script>
+</body>
+</html>

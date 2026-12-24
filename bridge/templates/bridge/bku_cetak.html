@@ -1,0 +1,150 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Cetak BKU {{ periode.nama_bulan }} {{ tahun }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:bku_bulanan' tahun bulan %}?sumber={{ sumber.id }}">← Kembali ke BKU</a>
+  <button class="btn btn-primary" type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+{% endblock %}
+{% block content %}
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  .bku-sheet { background: #fff; color: #111; padding: 14px 16px; border: 1px solid #d7dce2; border-radius: 8px; font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
+  .bku-sheet h2 { text-align: center; margin: 0 0 2px; font-size: 15px; letter-spacing: .12em; }
+  .bku-sheet .subjudul { text-align: center; font-weight: 700; font-size: 12px; margin-bottom: 8px; }
+  .bku-ident { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 11px; }
+  .bku-ident td { padding: 1px 4px; vertical-align: top; }
+  .bku-tabel { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  .bku-tabel th, .bku-tabel td { border: 1px solid #444; padding: 3px 5px; vertical-align: top; }
+  .bku-tabel thead th { background: #e8ecef; text-align: center; font-weight: 700; }
+  .bku-tabel td.num, .bku-tabel th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bku-tabel td.tengah { text-align: center; white-space: nowrap; }
+  .bku-tabel tfoot th { background: #f1f3f5; }
+  .bku-tutup { margin-top: 12px; page-break-inside: avoid; }
+  .bku-tutup p { margin: 2px 0; }
+  .bku-ttd { width: 100%; margin-top: 18px; border-collapse: collapse; page-break-inside: avoid; }
+  .bku-ttd td { width: 50%; text-align: center; vertical-align: top; padding: 0 12px; font-size: 11px; }
+  .bku-ttd .ruang { height: 56px; }
+  .bku-ttd .nama { font-weight: 700; text-decoration: underline; }
+  @media print {
+    .sidebar, .topbar, .foot, .messages, .no-print { display: none !important; }
+    .layout { display: block !important; }
+    .main { margin: 0 !important; padding: 0 !important; }
+    .content { padding: 0 !important; }
+    .bku-sheet { border: none; border-radius: 0; padding: 0; font-size: 10px; }
+    body { background: #fff !important; }
+    .bku-tabel { font-size: 9.5px; }
+  }
+</style>
+
+<div class="bku-sheet">
+  <h2>B U K U &nbsp; K A S &nbsp; U M U M</h2>
+  <div class="subjudul">BULAN : {{ periode.nama_bulan|upper }} &nbsp;&nbsp; TAHUN : {{ tahun }}</div>
+  <table class="bku-ident">
+    <tr>
+      <td style="width:16%">Nama Sekolah</td><td style="width:34%">: {{ profil.nama }}</td>
+      <td style="width:16%">NPSN</td><td>: {{ profil.npsn|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td>Desa/Kecamatan</td><td>: {{ profil.kecamatan|default:"—" }}</td>
+      <td>Kabupaten / Kota</td><td>: {{ profil.kabupaten|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td>Provinsi</td><td>: {{ profil.provinsi|default:"—" }}</td>
+      <td>Sumber Dana</td><td>: {{ sumber.nama }}</td>
+    </tr>
+  </table>
+
+  <table class="bku-tabel">
+    <thead>
+      <tr>
+        <th style="width:28px">No</th>
+        <th style="width:74px">Tanggal</th>
+        <th style="width:72px">No. Bukti</th>
+        <th>Uraian</th>
+        <th style="width:96px">Kode Rekening</th>
+        <th style="width:98px" class="num">Penerimaan</th>
+        <th style="width:98px" class="num">Pengeluaran</th>
+        <th style="width:104px" class="num">Saldo</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if ledger.ada_awal %}
+        <tr>
+          <td class="tengah">1</td>
+          <td class="tengah">{{ tahun }}-{{ bulan|stringformat:"02d" }}-01</td>
+          <td class="tengah">—</td>
+          <td><strong>Saldo Bank Bulan Sebelumnya</strong></td>
+          <td class="tengah">—</td>
+          <td class="num">{{ ledger.awal_bank|rupiah }}</td>
+          <td class="num">0</td>
+          <td class="num">{{ ledger.awal_bank|rupiah }}</td>
+        </tr>
+        <tr>
+          <td class="tengah">2</td>
+          <td class="tengah">{{ tahun }}-{{ bulan|stringformat:"02d" }}-01</td>
+          <td class="tengah">—</td>
+          <td><strong>Saldo Tunai Bulan Sebelumnya</strong></td>
+          <td class="tengah">—</td>
+          <td class="num">{{ ledger.awal_tunai|rupiah }}</td>
+          <td class="num">0</td>
+          <td class="num">{{ ledger.awal_total|rupiah }}</td>
+        </tr>
+      {% endif %}
+      {% for b in ledger.baris %}
+        <tr>
+          <td class="tengah">{% if ledger.ada_awal %}{{ forloop.counter|add:"2" }}{% else %}{{ forloop.counter }}{% endif %}</td>
+          <td class="tengah">
+            {{ b.tanggal|date:"d-m-Y" }}
+            {% if b.obj.jenis_mutasi == 'DANA_PUSAT' and b.obj.tanggal_transfer %}
+              <div class="tiny">Transfer {{ b.obj.tanggal_transfer|date:"d-m-Y" }}</div>
+            {% endif %}
+          </td>
+          <td class="tengah">{{ b.obj.no_bukti|default:"—" }}</td>
+          <td>{{ b.obj.uraian|default:"—" }}</td>
+          <td class="tengah mono">{{ b.obj.kode_rekening|default:"—" }}</td>
+          <td class="num">{% if b.penerimaan %}{{ b.penerimaan|rupiah }}{% else %}0{% endif %}</td>
+          <td class="num">{% if b.pengeluaran %}{{ b.pengeluaran|rupiah }}{% else %}0{% endif %}</td>
+          <td class="num">{{ b.saldo|rupiah }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="5" style="text-align:right">Jumlah</th>
+        <th class="num">{{ ledger.total_penerimaan|rupiah }}</th>
+        <th class="num">{{ ledger.total_pengeluaran|rupiah }}</th>
+        <th class="num">{{ ledger.saldo_akhir|rupiah }}</th>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="bku-tutup">
+    <p>Pada hari ini <strong>{{ hari_tutup }} {{ tanggal_tutup_panjang }}</strong> Buku Kas Umum ditutup dengan keadaan/posisi buku sebagai berikut :</p>
+    <table style="border-collapse:collapse; min-width:360px; margin-top:4px">
+      <tr><td style="padding:1px 6px 1px 0">Saldo Buku Kas Umum</td><td style="padding:1px 4px">:</td><td style="text-align:right; padding:1px 0"><strong>Rp. {{ ledger.saldo_akhir|rupiah }}</strong></td></tr>
+      <tr><td colspan="3" style="padding-top:2px">Terdiri Dari :</td></tr>
+      <tr><td style="padding:1px 6px 1px 14px">- Saldo Bank</td><td style="padding:1px 4px">:</td><td style="text-align:right; padding:1px 0">Rp. {{ ledger.saldo_bank|rupiah }}</td></tr>
+      <tr><td style="padding:1px 6px 1px 14px">- Saldo Kas Tunai</td><td style="padding:1px 4px">:</td><td style="text-align:right; padding:1px 0">Rp. {{ ledger.saldo_tunai|rupiah }}</td></tr>
+      <tr><td style="padding:1px 6px 1px 14px"><strong>Jumlah</strong></td><td style="padding:1px 4px">:</td><td style="text-align:right; padding:1px 0"><strong>Rp. {{ ledger.saldo_akhir|rupiah }}</strong></td></tr>
+    </table>
+
+    <table class="bku-ttd">
+      <tr>
+        <td>Menyetujui,<br>Kepala Sekolah</td>
+        <td>{{ profil.tempat_ttd }}, {{ tanggal_tutup_panjang }}<br>Bendahara</td>
+      </tr>
+      <tr>
+        <td class="ruang"></td>
+        <td class="ruang"></td>
+      </tr>
+      <tr>
+        <td><span class="nama">{{ nama_kepsek|default:"(..............................)" }}</span><br>NIP. {{ nip_kepsek|default:".............................." }}</td>
+        <td><span class="nama">{{ nama_bendahara|default:"(..............................)" }}</span><br>NIP. {{ nip_bendahara|default:".............................." }}</td>
+      </tr>
+    </table>
+  </div>
+  {% if not penutupan %}
+    <p class="no-print" style="margin-top:8px; color:#8a5a00"><em>Catatan: bulan ini belum ditutup buku; angka tutup buku di atas masih perhitungan sementara.</em></p>
+  {% endif %}
+</div>
+{% endblock %}

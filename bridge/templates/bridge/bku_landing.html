@@ -1,0 +1,162 @@
+{% extends "bridge/base.html" %}
+{% load static bridge_extras %}
+{% block title %}Penatausahaan{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:transaksi_list' %}?tahun={{ tahun }}">Rekapitulasi</a>
+{% endblock %}
+{% block content %}
+<div class="card bku-overview">
+  <div class="source-tabs" role="tablist" aria-label="Sumber dana">
+    {% for s in sumber_list %}
+      <a class="source-tab {% if sumber and s.id == sumber.id %}active{% endif %}"
+         href="{% url 'bridge:bku_workspace' %}?tahun={{ tahun }}&sumber={{ s.id }}">{{ s.nama }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="bku-year-head">
+    <div>
+      <div class="bku-year-title">
+        {% if mode_arsip %}Arsip ARKAS (read-only) &mdash; {{ sumber.nama|default:"&mdash;" }} {{ tahun }}
+        {% else %}BKU {{ sumber.nama|default:"&mdash;" }} {{ tahun }}{% endif %}
+      </div>
+      <div class="sub muted small">
+        {% if mode_arsip %}
+          Gambaran read-only data ARKAS yang sudah diimpor. Entri BKU lokal baru mulai tahun {{ tahun_berlaku|first|default:2027 }}; arsip tidak dapat ditambah atau diubah.
+        {% else %}
+          Pilih bulan Aktif atau Ditutup untuk membuka rincian BKU. Pagu dan RAPBS mengikuti versi anggaran aktif.
+        {% endif %}
+      </div>
+    </div>
+    <div class="bku-year-actions">
+      {% if tahun_tersedia|length > 1 %}
+        <form method="get" class="year-pick">
+          {% if sumber_id %}<input type="hidden" name="sumber" value="{{ sumber_id }}">{% endif %}
+          <select name="tahun" class="input input-sm" onchange="this.form.submit()" aria-label="Tahun anggaran">
+            {% for th in tahun_tersedia %}
+              <option value="{{ th }}" {% if th == tahun %}selected{% endif %}>
+                {{ th }}{% if th < 2027 %} &middot; arsip read-only{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+      {% endif %}
+      {% if mode_arsip %}
+        <span class="badge badge-lg badge-info">Arsip read-only</span>
+      {% else %}
+        {% for v in versi_aktif %}
+          <span class="badge badge-lg {% if v.is_approve %}badge-ok{% else %}badge-warn{% endif %}" title="{{ v.nama_sumber_dana }} &middot; rev {{ v.is_revisi }}">
+            {{ v.label_versi }}{% if v.is_approve %} &middot; disahkan{% else %} &middot; belum disahkan{% if uji_coba %} &middot; uji coba{% endif %}{% endif %}
+          </span>
+        {% empty %}
+          <span class="badge badge-lg badge-warn">Belum ada versi aktif</span>
+        {% endfor %}
+        <span class="badge badge-lg {% if status_tahun == 'Aktif' %}badge-ok{% elif status_tahun == 'Sudah Selesai' %}badge-info{% else %}badge-muted{% endif %}">{{ status_tahun }}</span>
+      {% endif %}
+      {% if not mode_arsip and bisa_terima %}
+        <button class="btn btn-primary" type="button" data-open-dialog="modal-terima">Tambah Penerimaan Dana</button>
+      {% elif not mode_arsip %}
+        <button class="btn btn-primary" type="button" disabled
+                title="{% if not boleh_ubah %}Hanya Admin/Bendahara{% elif not aktif %}Tidak ada bulan aktif{% elif semua_tahap %}Tahap 1 &amp; 2 sudah dicatat{% elif ledger_aktif and not ledger_aktif.ada_awal %}Isi saldo awal bulan aktif terlebih dahulu{% else %}Belum tersedia{% endif %}">Tambah Penerimaan Dana</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="bku-year-body">
+    {% if not sumber %}
+      <div class="empty">Sumber dana untuk tahun {{ tahun }} belum tersedia.</div>
+    {% elif mode_arsip %}
+      {% if rekap_arsip %}
+        <div class="grid cols-4 mb-16">
+          <div class="stat">
+            <div class="label">Pagu ARKAS</div>
+            <div class="value">Rp {{ rekap_arsip.total_pagu|rupiah }}</div>
+            <div class="hint">Sumber data ARKAS {{ tahun }}</div>
+          </div>
+          <div class="stat">
+            <div class="label">Realisasi Tercatat</div>
+            <div class="value">Rp {{ rekap_arsip.total_realisasi|rupiah }}</div>
+            <div class="hint">{{ rekap_arsip.persen_total|persen }}% dari pagu</div>
+          </div>
+          <div class="stat {% if rekap_arsip.total_sisa < 0 %}danger{% endif %}">
+            <div class="label">Sisa Pagu</div>
+            <div class="value">Rp {{ rekap_arsip.total_sisa|rupiah }}</div>
+            <div class="hint">Pagu &minus; realisasi arsip</div>
+          </div>
+          <div class="stat">
+            <div class="label">Transaksi ARKAS</div>
+            <div class="value">{{ bulanan_arsip.total_transaksi }}</div>
+            <div class="hint">Read-only; tidak diubah arkas-bridge</div>
+          </div>
+        </div>
+      {% endif %}
+      <div class="note note-info mb-16">
+        <strong>Mode arsip.</strong> Halaman ini hanya gambaran read-only dari data ARKAS yang sudah diimpor.
+        Untuk entri BKU lokal, tutup buku, dan penerimaan dana baru, gunakan tahun anggaran {{ tahun_berlaku|first|default:2027 }} ke atas.
+        Detail lengkap tersedia di <a href="{% url 'bridge:transaksi_list' %}?tahun={{ tahun }}{% if sumber_id %}&amp;sumber={{ sumber_id }}{% endif %}">Rekapitulasi</a>
+        dan <a href="{% url 'bridge:pagu_list' %}?tahun={{ tahun }}">Pagu &amp; Versi</a>.
+      </div>
+      {% if bulanan_arsip %}
+        <div class="arsip-month-grid" role="list" aria-label="Ringkasan bulanan arsip ARKAS">
+          {% for b in bulanan_arsip.baris %}
+            <div class="arsip-month {% if b.total > 0 %}ada-realisasi{% else %}kosong{% endif %}" role="listitem">
+              <div class="arsip-month-name">{{ b.nama }}</div>
+              {% if b.total > 0 %}
+                <div class="arsip-month-amount">Rp {{ b.total|rupiah }}</div>
+                <div class="arsip-month-meta">{{ b.jumlah }} transaksi &middot; pagu Rp {{ b.pagu|rupiah }}</div>
+              {% else %}
+                <div class="arsip-month-amount muted">Rp 0</div>
+                <div class="arsip-month-meta">Belum ada realisasi</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="month-grid">
+        {% for m in bulan_ringkas %}
+          {% if m.bisa_dibuka %}
+            <a class="month-tile {% if m.status == 'BUKA' %}active{% elif m.status == 'TUTUP' %}closed{% endif %}" href="{{ m.url }}">
+              <span class="m-name">{{ m.nama_bulan }}</span>
+              <span class="badge {% if m.status == 'BUKA' %}badge-ok{% elif m.status == 'TUTUP' %}badge-muted{% else %}badge-warn{% endif %}">{{ m.status_label }}</span>
+            </a>
+          {% else %}
+            <span class="month-tile locked" title="Bulan belum dibuka. Selesaikan Tutup Buku bulan sebelumnya.">
+              <span class="m-name">{{ m.nama_bulan }}</span>
+              <span class="badge badge-muted">{{ m.status_label }}</span>
+            </span>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="month-note tiny muted">
+        {% if aktif %}
+          Bulan aktif: <strong>{{ aktif.nama_bulan }} {{ tahun }}</strong>. Bulan berikutnya terbuka setelah <strong>Tutup Buku</strong>.
+          {% if not boleh_ubah %}Hanya Admin/Bendahara yang dapat menambah penerimaan dana.{% endif %}
+        {% else %}
+          Tidak ada bulan aktif. Buka kembali bulan tertutup melalui tombol Buka Kembali di rincian bulan.
+        {% endif %}
+      </div>
+      {% if boleh_ubah and aktif and not bisa_terima %}
+        <div class="month-note tiny muted">
+          {% if semua_tahap %}Penerimaan Dana Pusat Tahap 1 &amp; Tahap 2 tahun {{ tahun }} sudah lengkap.
+          {% elif ledger_aktif and not ledger_aktif.ada_awal %}Isi saldo awal bulan aktif terlebih dahulu di rincian {{ aktif.nama_bulan }} sebelum menambah penerimaan.{% endif %}
+        </div>
+      {% endif %}
+      {% if versi_aktif %}
+        <div class="note mt-12">
+          Versi anggaran aktif:
+          {% for v in versi_aktif %}{{ v.nama_sumber_dana }}: {{ v.label_versi }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+          Bila sync ARKAS membawa versi baru, pagu/RAPBS form BKU mengikuti versi aktif dan versi lama menjadi riwayat.
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if form_terima %}
+  {% include "bridge/_modal_terima.html" %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'bridge/bku-ui.js' %}"></script>
+{% endblock %}

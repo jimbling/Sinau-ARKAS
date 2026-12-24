@@ -1,0 +1,487 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% if kembali_url %}{{ kembali_url }}{% else %}{% url 'bridge:transaksi_list' %}{% if trx %}?tahun={{ trx.tahun }}{% endif %}{% endif %}">← Kembali ke BKU</a>
+{% endblock %}
+{% block content %}
+{% if mode == "arkas" %}
+<div class="form-shell">
+  <div class="card form-main">
+    <div class="card-head">
+      <div>
+        <div class="title">Teks Cetak BEND26</div>
+        <div class="sub">Transaksi ARKAS (read-only) — hanya teks cetak &amp; BKP yang dapat disesuaikan.</div>
+      </div>
+      <span class="badge badge-info">Sumber ARKAS</span>
+    </div>
+    <div class="card-body">
+      <div class="note mb-16">
+        Data pokok (tanggal, no. bukti, kode rekening, uraian ARKAS, kelompok, saldo) tidak diubah di sini.
+        Kolom kriteria pembayaran, tanggal kegiatan, teks cetak, dan BKP di bawah ini <strong>tidak ditimpa</strong> saat sinkronisasi berikutnya.
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+        <div class="form-section">
+          <div class="section-title">Kriteria &amp; tanggal nyata</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="id_metode_pembayaran">{{ form.metode_pembayaran.label }}</label>
+              <div class="radio-cards">{{ form.metode_pembayaran }}</div>
+              {% if form.metode_pembayaran.help_text %}<span class="helptext">{{ form.metode_pembayaran.help_text }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label for="{{ form.tanggal_kegiatan.id_for_label }}">{{ form.tanggal_kegiatan.label }}</label>
+              {{ form.tanggal_kegiatan }}
+              {% if form.tanggal_kegiatan.help_text %}<span class="helptext">{{ form.tanggal_kegiatan.help_text }}</span>{% endif %}
+              {{ form.tanggal_kegiatan.errors }}
+            </div>
+          </div>
+        </div>
+        <div class="form-section">
+          <div class="section-title">Teks cetak BEND26</div>
+          <div class="field">
+            <label>Teks otomatis dari data ARKAS (acuan)</label>
+            <div class="note">{{ teks_otomatis }}</div>
+          </div>
+          <div class="field">
+            <label for="{{ form.teks_bend26.id_for_label }}">{{ form.teks_bend26.label }}</label>
+            {{ form.teks_bend26 }}
+            {% if form.teks_bend26.help_text %}<span class="helptext">{{ form.teks_bend26.help_text }}</span>{% endif %}
+            {{ form.teks_bend26.errors }}
+          </div>
+          <div class="field">
+            <label for="{{ form.bkp_rek.id_for_label }}">{{ form.bkp_rek.label }}</label>
+            {{ form.bkp_rek }}
+            {% if form.bkp_rek.help_text %}<span class="helptext">{{ form.bkp_rek.help_text }}</span>{% endif %}
+            {{ form.bkp_rek.errors }}
+          </div>
+        </div>
+        <input type="hidden" name="next" value="{{ request.GET.next }}">
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Simpan Teks Cetak</button>
+          <a class="btn" href="{% url 'bridge:transaksi_list' %}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% if trx %}
+  <aside class="form-side">
+    <div class="side-card">
+      <div class="side-title">Data BKU</div>
+      <dl class="side-kv">
+        <dt>No. Bukti</dt><dd><strong>{{ trx.no_bukti|default:"—" }}</strong></dd>
+        <dt>Tanggal</dt><dd>{{ trx.tanggal|date:"d F Y" }}</dd>
+        <dt>Nilai</dt><dd><strong>Rp {{ trx.saldo|rupiah }}</strong></dd>
+        <dt>Kelompok</dt><dd>{% if trx.kelompok %}<span class="badge badge-primary">{{ trx.kelompok.nama }}</span>{% else %}<span class="badge badge-danger">Tidak terpetakan</span>{% endif %}</dd>
+        <dt>Uraian</dt><dd>{{ trx.uraian|default:"—" }}</dd>
+      </dl>
+    </div>
+  </aside>
+  {% endif %}
+</div>
+
+{% else %}
+<div class="form-shell">
+  <div class="card form-main">
+    <div class="card-head">
+      <div>
+        <div class="title">{% if mode == "baru" %}Form BKU Baru{% if jenis_judul %} — {{ jenis_judul }}{% endif %}{% else %}Ubah BKU{% endif %}</div>
+        <div class="sub">
+          {% if mode == "baru" %}Lengkapi data transaksi, kriteria pembayaran, dan anggaran induk RAPBS.{% else %}Periksa dan perbarui data BKU.{% endif %}
+        </div>
+      </div>
+      <span class="badge badge-warn">Hard-block pagu aktif</span>
+    </div>
+    <div class="card-body">
+      {% if periode_aktif %}
+        <div class="note note-ok mb-16">
+          Bulan aktif BKU: <strong>{{ periode_aktif.nama_bulan }} {{ periode_aktif.tahun }}</strong>.
+          Tambah BKU hanya bisa pada bulan aktif ini. Bulan berikutnya terbuka setelah <strong>Tutup Buku</strong> dilakukan.
+        </div>
+      {% endif %}
+      {% if bulan_ditutup %}
+        <div class="note note-warn mb-16">
+          Bulan {{ trx.nama_bulan }} {{ trx.tahun }} sudah ditutup. Menyimpan perubahan akan <strong>membuka kembali</strong>
+          bulan ini dan menonaktifkan bulan lain yang sedang aktif (mekanisme koreksi BKU).
+        </div>
+      {% endif %}
+      {% if versi_aktif %}
+        <div class="note mb-16">
+          <strong>Versi anggaran aktif:</strong>
+          {% for va in versi_aktif %}
+            <span class="badge {% if va.versi.jenis_versi == 'AWAL' %}badge-info{% elif va.versi.jenis_versi == 'PERUBAHAN' %}badge-purple{% else %}badge-warn{% endif %}">{{ va.versi.nama_sumber_dana }}: {{ va.versi.label_versi }}</span>
+            {% if va.uji_coba %}<span class="badge badge-warn">Belum disahkan &middot; uji coba {{ va.versi.tahun }}</span>{% elif va.versi.is_approve %}<span class="badge badge-ok">Disahkan</span>{% endif %}
+          {% endfor %}
+          <div class="small muted mt-4">Pilihan anggaran induk di bawah hanya berasal dari versi aktif ini. Versi lama tetap menjadi riwayat/nonaktif dan realisasi lama tetap tercatat.</div>
+        </div>
+      {% endif %}
+      {% if peringatan_rapbs %}
+        <div class="note note-warn mb-16"><strong>Perlu dicek:</strong> {{ peringatan_rapbs }}</div>
+      {% endif %}
+      <details class="help-fold mb-16">
+        <summary>Panduan &amp; aturan belanja BPU</summary>
+        <ul class="guide-list">
+          <li>Tambah BKU hanya pada bulan aktif dengan tanggal pencatatan di bulan tersebut.</li>
+          <li>Anggaran induk RAPBS: detail barang digabung per kode rekening; hanya bulan transaksi ini atau sebelumnya; pilihan yang anggarannya habis disembunyikan.</li>
+          <li>Kode rekening harus terpetakan ke kelompok pagu. Kategori mengikuti kode rekening anggaran induk (RAPBS), bukan uraian bebas. Realisasi yang melebihi pagu kelompok akan diblokir.</li>
+          <li>Kriteria pembayaran menentukan pos kas otomatis: <strong>SIPLah → Bank/Non Tunai</strong>; <strong>Tunai &amp; Ekstrakurikuler → Kas Tunai</strong>.</li>
+          <li>Pajak dipungut dihitung otomatis dari kode rekening anggaran induk dan nilai bruto (makanan/minuman: PPh 23 2% + PHR 8%; honorarium: PPh 21 2,5%; pemeliharaan: PPh 23 2%), dapat diubah manual, dan ditampilkan pada BEND26.</li>
+          <li>BEND26 dibuat otomatis dari BKU yang disimpan (Tunai → Nota Terlampir; SIPLah → Surat Pesanan Terlampir; Ekstrakurikuler → Daftar Penerimaan Terlampir).</li>
+        </ul>
+      </details>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+        {% if form.teks_bend26.value %}<input type="hidden" name="teks_bend26" value="{{ form.teks_bend26.value }}">{% endif %}
+        {% if form.bkp_rek.value %}<input type="hidden" name="bkp_rek" value="{{ form.bkp_rek.value }}">{% endif %}
+        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        {% if kode_bku_tetap %}<input type="hidden" name="kode_bku" value="{{ kode_bku_tetap }}">{% endif %}
+
+        {% if kode_bku_tetap %}
+          <div class="fixed-context">
+            <span class="badge badge-primary">{{ kode_bku_tetap }} — Belanja (BPU)</span>
+            {% if periode_aktif %}<span class="badge badge-muted">{{ periode_aktif.nama_bulan }} {{ periode_aktif.tahun }}</span>{% endif %}
+            {% if sumber %}<span class="badge badge-muted">Sumber: {{ sumber.nama }}</span>{% endif %}
+            <span class="context-fields">{{ form.tahun }}{{ form.sumber_dana }}</span>
+          </div>
+        {% else %}
+          <div class="form-section">
+            <div class="section-title">Tahun &amp; sumber dana</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="{{ form.tahun.id_for_label }}">{{ form.tahun.label }}</label>{{ form.tahun }}{{ form.tahun.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.sumber_dana.id_for_label }}">{{ form.sumber_dana.label }}</label>{{ form.sumber_dana }}{{ form.sumber_dana.errors }}
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-section">
+          <div class="section-title">Data transaksi</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="{{ form.tanggal.id_for_label }}">{{ form.tanggal.label }}</label>{{ form.tanggal }}{{ form.tanggal.errors }}
+              {% if form.tanggal.help_text %}<span class="helptext">{{ form.tanggal.help_text }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label for="{{ form.tanggal_kegiatan.id_for_label }}">{{ form.tanggal_kegiatan.label }}</label>{{ form.tanggal_kegiatan }}{{ form.tanggal_kegiatan.errors }}
+              {% if form.tanggal_kegiatan.help_text %}<span class="helptext">{{ form.tanggal_kegiatan.help_text }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label for="{{ form.no_bukti.id_for_label }}">{{ form.no_bukti.label }}</label>{{ form.no_bukti }}{{ form.no_bukti.errors }}
+            </div>
+            {% if not kode_bku_tetap %}
+              <div class="field">
+                <label for="{{ form.kode_bku.id_for_label }}">{{ form.kode_bku.label }}</label>{{ form.kode_bku }}{{ form.kode_bku.errors }}
+              </div>
+            {% endif %}
+            <div class="field full">
+              <label>{{ form.metode_pembayaran.label }}</label>
+              <div class="radio-cards">{{ form.metode_pembayaran }}</div>
+              {% if form.metode_pembayaran.help_text %}<span class="helptext">{{ form.metode_pembayaran.help_text }}</span>{% endif %}
+              {{ form.metode_pembayaran.errors }}
+              <span class="helptext" id="pos-hint">SIPLah → Bank/Non Tunai; Tunai &amp; Ekstrakurikuler → Kas Tunai.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="section-title">Anggaran &amp; nilai</div>
+          <div class="form-grid">
+            <div class="field full" id="field-rapbs">
+              <label for="{{ form.rapbs_periode.id_for_label }}">{{ form.rapbs_periode.label }}</label>
+              {{ form.rapbs_periode }}
+              {% if form.rapbs_periode.help_text %}<span class="helptext">{{ form.rapbs_periode.help_text }}</span>{% endif %}
+              {{ form.rapbs_periode.errors }}
+              <div id="badge-kelompok" class="mt-8">
+                {% if trx and trx.kelompok %}<span class="badge badge-primary">{{ trx.kelompok.nama }}</span>{% else %}<span class="badge badge-muted">Belum memilih rincian anggaran</span>{% endif %}
+              </div>
+              <div class="rapbs-summary" id="ringkasan-rapbs" hidden>
+                <div class="rs-grid">
+                  <div><span class="rs-label">Kode rekening</span><strong id="r-kode">—</strong></div>
+                  <div><span class="rs-label">Nama rekening</span><strong id="r-uraian">—</strong></div>
+                  <div><span class="rs-label">Kelompok pagu (dari kode rekening)</span><strong id="r-kelompok">—</strong></div>
+                  <div><span class="rs-label">Sisa anggaran induk</span><strong id="r-sisa">—</strong></div>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="{{ form.saldo.id_for_label }}">{{ form.saldo.label }}</label>{{ form.saldo }}{{ form.saldo.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.uraian.id_for_label }}">{{ form.uraian.label }}</label>{{ form.uraian }}{{ form.uraian.errors }}
+            </div>
+            <details class="form-optional full">
+              <summary>Kode rekening &amp; kelompok (otomatis dari RAPBS)</summary>
+              <div class="form-grid mt-8">
+                <div class="field">
+                  <label for="{{ form.kode_rekening.id_for_label }}">{{ form.kode_rekening.label }}</label>{{ form.kode_rekening }}{{ form.kode_rekening.errors }}
+                </div>
+                <div class="field">
+                  <label for="{{ form.kelompok.id_for_label }}">{{ form.kelompok.label }}</label>{{ form.kelompok }}{{ form.kelompok.errors }}
+                  {% if form.kelompok.help_text %}<span class="helptext">{{ form.kelompok.help_text }}</span>{% endif %}
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="form-section" id="section-pajak">
+          <div class="section-title">Pajak dipungut (BEND26)</div>
+          <div class="form-grid">
+            <div class="field full">
+              <div class="checkbox-row">
+                {{ form.pajak_otomatis }}
+                <label for="{{ form.pajak_otomatis.id_for_label }}" style="margin:0">{{ form.pajak_otomatis.label }}</label>
+              </div>
+              {% if form.pajak_otomatis.help_text %}<span class="helptext">{{ form.pajak_otomatis.help_text }}</span>{% endif %}
+              {{ form.pajak_otomatis.errors }}
+              <div id="pajak-hint" class="helptext"></div>
+            </div>
+            <div class="field">
+              <label for="{{ form.pajak_ppn.id_for_label }}">{{ form.pajak_ppn.label }}</label>{{ form.pajak_ppn }}{{ form.pajak_ppn.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.pajak_pph21.id_for_label }}">{{ form.pajak_pph21.label }}</label>{{ form.pajak_pph21 }}{{ form.pajak_pph21.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.pajak_pph22.id_for_label }}">{{ form.pajak_pph22.label }}</label>{{ form.pajak_pph22 }}{{ form.pajak_pph22.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.pajak_pph23.id_for_label }}">{{ form.pajak_pph23.label }}</label>{{ form.pajak_pph23 }}{{ form.pajak_pph23.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.pajak_pph4.id_for_label }}">{{ form.pajak_pph4.label }}</label>{{ form.pajak_pph4 }}{{ form.pajak_pph4.errors }}
+            </div>
+            <div class="full">
+              <div class="rapbs-summary mt-4" id="ringkasan-pajak">
+                <div class="rs-grid">
+                  <div><span class="rs-label">Total pajak dipungut</span><strong id="p-total">Rp 0</strong></div>
+                  <div><span class="rs-label">Nilai bersih (nilai − pajak)</span><strong id="p-bersih">—</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{% if mode == "baru" %}Simpan BKU{% else %}Simpan Perubahan{% endif %}</button>
+          <a class="btn" href="{% if kembali_url %}{{ kembali_url }}{% else %}{% url 'bridge:transaksi_list' %}{% if trx %}?tahun={{ trx.tahun }}{% endif %}{% endif %}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <aside class="form-side">
+    <div class="side-card">
+      <div class="side-title">Ringkasan entri</div>
+      <dl class="side-kv">
+        <dt>Jenis</dt><dd><span class="badge badge-warn">BPU — Belanja</span></dd>
+        <dt>Bulan</dt><dd>{% if periode_aktif %}{{ periode_aktif.nama_bulan }} {{ periode_aktif.tahun }}{% elif trx %}{{ trx.nama_bulan }} {{ trx.tahun }}{% else %}—{% endif %}</dd>
+        <dt>Pos kas</dt><dd id="side-pos"><span class="badge badge-muted">mengikuti kriteria</span></dd>
+        <dt>Pagu</dt><dd>Hard-block aktif</dd>
+        <dt>BEND26</dt><dd>Dibuat otomatis</dd>
+      </dl>
+    </div>
+    {% if mode == "baru" %}
+      <div class="side-note">
+        Pilihan RAPBS yang anggarannya sudah habis tidak ditampilkan. Nominal dibatasi agar realisasi tidak melebihi pagu kelompok.
+      </div>
+    {% elif trx %}
+      <div class="side-card">
+        <div class="side-title">Data BKU</div>
+        <dl class="side-kv">
+          <dt>Status</dt><dd><span class="badge {% if trx.asal == 'ARKAS' %}badge-info{% else %}badge-warn{% endif %}">{{ trx.get_asal_display }}</span></dd>
+          <dt>Tanggal BKU</dt><dd>{{ trx.tanggal|date:"d F Y" }}</dd>
+          <dt>Tanggal nyata</dt><dd>{% if trx.tanggal_kegiatan %}{{ trx.tanggal_kegiatan|date:"d F Y" }}{% else %}{{ trx.tanggal|date:"d F Y" }} <span class="tiny muted">(sama)</span>{% endif %}</dd>
+          <dt>No. Bukti</dt><dd><strong>{{ trx.no_bukti|default:"—" }}</strong> ({{ trx.kode_bku }})</dd>
+          <dt>Nilai</dt><dd><strong>Rp {{ trx.saldo|rupiah }}</strong></dd>
+          {% if trx.rapbs_periode %}
+            <dt>Anggaran induk</dt>
+            <dd>{{ trx.rapbs_periode.nama_bulan }} · {{ trx.rapbs_periode.kode_rekening }} · {% if trx.uraian_rapbs %}{{ trx.uraian_rapbs }}{% else %}{{ trx.rapbs_periode.nama_rekening|default:trx.rapbs_periode.uraian }}{% endif %}</dd>
+          {% elif trx.rapbs_bulan %}
+            <dt>Bulan anggaran</dt><dd>{{ trx.get_rapbs_bulan_display }}</dd>
+          {% endif %}
+          {% if trx.versi %}<dt>Versi</dt><dd><a href="{% url 'bridge:pagu_detail' trx.versi.pk %}">{{ trx.versi.label_versi }}</a></dd>{% endif %}
+        </dl>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if mode != "arkas" %}
+<script>
+(function () {
+  var sel = document.getElementById("{{ form.rapbs_periode.id_for_label }}");
+  var badge = document.getElementById("badge-kelompok");
+  var ringkas = document.getElementById("ringkasan-rapbs");
+  var kode = document.getElementById("{{ form.kode_rekening.id_for_label }}");
+  var uraian = document.getElementById("{{ form.uraian.id_for_label }}");
+  var saldo = document.getElementById("{{ form.saldo.id_for_label }}");
+  var kelompok = document.getElementById("{{ form.kelompok.id_for_label }}");
+  var jenisBku = document.getElementById("{{ form.kode_bku.id_for_label }}");
+  var fieldRapbs = document.getElementById("field-rapbs");
+  var kodeTetap = "{{ kode_bku_tetap|default:'' }}";
+  var posHint = document.getElementById("pos-hint");
+  var sidePos = document.getElementById("side-pos");
+  var chkPajak = document.getElementById("{{ form.pajak_otomatis.id_for_label }}");
+  var sectionPajak = document.getElementById("section-pajak");
+  var pajakInputs = {
+    pajak_ppn: document.getElementById("{{ form.pajak_ppn.id_for_label }}"),
+    pajak_pph21: document.getElementById("{{ form.pajak_pph21.id_for_label }}"),
+    pajak_pph22: document.getElementById("{{ form.pajak_pph22.id_for_label }}"),
+    pajak_pph23: document.getElementById("{{ form.pajak_pph23.id_for_label }}"),
+    pajak_pph4: document.getElementById("{{ form.pajak_pph4.id_for_label }}")
+  };
+  var pajakHint = document.getElementById("pajak-hint");
+  var pTotal = document.getElementById("p-total");
+  var pBersih = document.getElementById("p-bersih");
+
+  function isBpu() {
+    if (kodeTetap) return kodeTetap === "BPU";
+    return !jenisBku || jenisBku.value === "BPU";
+  }
+  function rp(n) {
+    if (n === "" || n === null || typeof n === "undefined") return "—";
+    try { return "Rp " + Number(n).toLocaleString("id-ID"); }
+    catch (e) { return "Rp " + n; }
+  }
+  function setText(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+  function angkaInput(el) {
+    return parseInt(String((el && el.value) || "").replace(/[^0-9]/g, ""), 10) || 0;
+  }
+  function autoPajakAktif() {
+    return !chkPajak || chkPajak.checked;
+  }
+  function hitungPajak() {
+    if (!pajakInputs.pajak_ppn) return;
+    var auto = autoPajakAktif();
+    var opt = (sel && isBpu()) ? sel.options[sel.selectedIndex] : null;
+    var adaRp = !!(opt && opt.value);
+    var saldoNilai = angkaInput(saldo);
+    var total = 0;
+    if (auto) {
+      var map = {
+        pajak_ppn: "pajakPpn",
+        pajak_pph21: "pajakPph21",
+        pajak_pph22: "pajakPph22",
+        pajak_pph23: "pajakPph23",
+        pajak_pph4: "pajakPph4"
+      };
+      Object.keys(map).forEach(function (name) {
+        var el = pajakInputs[name];
+        var bps = (adaRp && opt.dataset[map[name]]) ? (parseInt(opt.dataset[map[name]], 10) || 0) : 0;
+        var nilai = (saldoNilai > 0 && bps > 0) ? Math.floor(saldoNilai * bps / 10000) : 0;
+        if (el) { el.value = nilai; el.readOnly = true; }
+        total += nilai;
+      });
+      if (pajakHint) {
+        pajakHint.textContent = adaRp
+          ? (opt.dataset.pajakInfo || "Tidak ada aturan pajak otomatis untuk kode rekening ini; isi manual bila perlu.")
+          : "Pilih anggaran induk RAPBS untuk melihat aturan pajak otomatis.";
+      }
+    } else {
+      Object.keys(pajakInputs).forEach(function (name) {
+        var el = pajakInputs[name];
+        if (el) { el.readOnly = false; total += angkaInput(el); }
+      });
+      if (pajakHint) pajakHint.textContent = "Mode manual: isi nominal pajak yang dipungut (boleh 0).";
+    }
+    if (pTotal) pTotal.textContent = rp(total);
+    if (pBersih) pBersih.textContent = saldoNilai > 0 ? rp(Math.max(saldoNilai - total, 0)) : "—";
+  }
+  function updatePosHint() {
+    var checked = document.querySelector('input[name="metode_pembayaran"]:checked');
+    var val = checked ? checked.value : "";
+    var label = "";
+    var cls = "badge-muted";
+    if (val === "SIPLAH") { label = "Bank / Non Tunai"; cls = "badge-info"; }
+    else if (val === "TUNAI") { label = "Kas Tunai"; cls = "badge-muted"; }
+    else if (val === "EKSTRAKURIKULER") { label = "Kas Tunai"; cls = "badge-warn"; }
+    if (posHint) {
+      posHint.textContent = label ? ("Pos kas otomatis: " + label + ".") : "SIPLah → Bank/Non Tunai; Tunai & Ekstrakurikuler → Kas Tunai.";
+    }
+    if (sidePos) {
+      sidePos.innerHTML = label ? ('<span class="badge ' + cls + '">' + label + '</span>') : '<span class="badge badge-muted">mengikuti kriteria</span>';
+    }
+  }
+  function toggleRapbs() {
+    if (!fieldRapbs) return;
+    var bpu = isBpu();
+    fieldRapbs.style.display = bpu ? "" : "none";
+    if (sectionPajak) sectionPajak.style.display = bpu ? "" : "none";
+    sel.disabled = !bpu;
+    if (!bpu) {
+      sel.value = "";
+      if (badge) badge.innerHTML = '<span class="badge badge-muted">BNU tidak memakai rincian anggaran</span>';
+      if (ringkas) ringkas.hidden = true;
+    } else {
+      applyRapbs(false);
+    }
+    hitungPajak();
+  }
+  function applyRapbs(prefill) {
+    if (!isBpu()) return;
+    var opt = sel.options[sel.selectedIndex];
+    var val = opt ? opt.value : "";
+    if (!val) {
+      if (badge) badge.innerHTML = '<span class="badge badge-muted">Belum memilih rincian anggaran</span>';
+      if (ringkas) ringkas.hidden = true;
+      hitungPajak();
+      return;
+    }
+    var kelId = opt.dataset.kelompokId || "";
+    var kelNama = opt.dataset.kelompokNama || "Tidak terpetakan";
+    var sisa = opt.dataset.sisa || opt.dataset.jumlah || "";
+    if (badge) {
+      badge.innerHTML = kelId
+        ? '<span class="badge badge-ok">Kelompok pagu: ' + kelNama + '</span>'
+        : '<span class="badge badge-danger">Belum terpetakan ke kelompok pagu</span>';
+    }
+    if (ringkas) {
+      ringkas.hidden = false;
+      setText("r-kode", opt.dataset.kodeRekening || "—");
+      setText("r-uraian", opt.dataset.uraian || "—");
+      setText("r-kelompok", kelId ? kelNama : "Belum terpetakan");
+      setText("r-sisa", sisa !== "" ? rp(sisa) : "—");
+    }
+    if (kelId && kelompok) {
+      kelompok.value = kelId;
+    }
+    if (prefill) {
+      if (kode) kode.value = opt.dataset.kodeRekening || "";
+      if (uraian) uraian.value = opt.dataset.uraian || "";
+      if (saldo) saldo.value = opt.dataset.sisa || opt.dataset.jumlah || "";
+    }
+    hitungPajak();
+  }
+
+  if (sel) sel.addEventListener("change", function () { applyRapbs(true); });
+  if (jenisBku) jenisBku.addEventListener("change", toggleRapbs);
+  if (chkPajak) chkPajak.addEventListener("change", hitungPajak);
+  if (saldo) saldo.addEventListener("input", hitungPajak);
+  Object.keys(pajakInputs).forEach(function (name) {
+    var el = pajakInputs[name];
+    if (el) el.addEventListener("input", function () { if (!autoPajakAktif()) hitungPajak(); });
+  });
+  document.querySelectorAll('input[name="metode_pembayaran"]').forEach(function (r) {
+    r.addEventListener("change", updatePosHint);
+  });
+  toggleRapbs();
+  updatePosHint();
+  hitungPajak();
+})();
+</script>
+{% endif %}
+{% endblock %}

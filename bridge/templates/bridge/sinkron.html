@@ -1,0 +1,225 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Sinkronisasi ARKAS{% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}
+    <form method="post" action="{% url 'bridge:sinkron_mulai' %}" style="margin:0">
+      {% csrf_token %}
+      <button class="btn btn-primary" type="submit">⇅ Sync Sekarang</button>
+    </form>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div class="title">Sumber Data ARKAS</div><span class="badge {% if info.db_ada and info.dll_ada and info.key_ok %}badge-ok{% else %}badge-danger{% endif %}">{% if info.db_ada and info.dll_ada and info.key_ok %}Siap dibaca{% else %}Periksa konfigurasi{% endif %}</span></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Database ARKAS</dt><dd class="mono" style="word-break:break-all">{{ info.db_file }} {% if info.db_ada %}<span class="badge badge-ok">ada</span>{% else %}<span class="badge badge-danger">tidak ditemukan</span>{% endif %}</dd>
+        <dt>Library SQLCipher</dt><dd class="mono" style="word-break:break-all">{{ info.dll|default:"—" }} {% if info.dll_ada %}<span class="badge badge-ok">ada</span>{% else %}<span class="badge badge-danger">tidak ada</span>{% endif %}</dd>
+        <dt>Kunci dekripsi</dt><dd>{% if info.key_ok %}<span class="badge badge-ok">diatur di .env</span>{% else %}<span class="badge badge-danger">belum diatur</span>{% endif %}</dd>
+        <dt>Data lokal</dt><dd>{{ jumlah_versi }} versi anggaran · {{ jumlah_transaksi }} transaksi ARKAS aktif</dd>
+      </dl>
+      <div class="note mt-12">
+        <strong>Aman &amp; read-only:</strong> aplikasi menyalin <code>arkas.db</code> (+ <code>-wal</code>/<code>-shm</code>) ke folder sementara
+        <code>snapshots\</code>, membaca salinannya, lalu menghapus salinan tersebut. Folder &amp; database ARKAS tidak pernah ditulis.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Cara Kerja Sinkronisasi</div></div>
+    <div class="card-body">
+      <ol style="margin:0;padding-left:18px;line-height:1.75">
+        <li><strong>Klik Sync Sekarang</strong> — aplikasi membaca snapshot ARKAS dan membandingkannya dengan data lokal.</li>
+        <li><strong>Bila data sama</strong> — tidak ada yang diimpor; batch dicatat "Tidak ada perubahan".</li>
+        <li><strong>Bila data berubah</strong> — ringkasan perubahan ditampilkan dan Anda diminta konfirmasi untuk mengaktifkan versi anggaran baru.</li>
+        <li><strong>Konfirmasi</strong> — versi baru (AWAL / PERGESERAN / PERUBAHAN), pagu, RAPBS, transaksi, dan anomali lintas kelompok disimpan sekaligus dalam satu transaksi database.</li>
+        <li><strong>Versi aktif 2027+</strong> — utamakan versi terbaru yang sudah disahkan; bila belum ada yang disahkan (masa review/uji coba), versi terbaru tetap dipakai dan ditandai belum disahkan. Versi lama otomatis nonaktif menjadi riwayat.</li>
+      </ol>
+      <p class="small muted mt-12 mb-0">Aplikasi tidak pernah membuat pergeseran/perubahan anggaran dan tidak menulis apa pun ke ARKAS. Tahun arsip 2024&ndash;2026 tidak dihitung ulang.</p>
+    </div>
+  </div>
+</div>
+
+{% if pending %}
+  <div class="card" style="border-color:#f0c890">
+    <div class="card-head" style="background:var(--warn-bg);border-radius:12px 12px 0 0">
+      <div>
+        <div class="title">Perubahan dari ARKAS Menunggu Konfirmasi</div>
+        <div class="sub">Batch #{{ pending.pk }} · terdeteksi {{ pending.mulai|date:"d M Y H:i" }} · hash {{ pending.sumber_hash|slice:":16" }}…</div>
+      </div>
+      <span class="badge badge-warn">Menunggu konfirmasi</span>
+    </div>
+    <div class="card-body">
+      {% with r=pending.ringkasan %}
+        <div class="grid cols-4 mb-16">
+          <div class="stat"><div class="label">Versi Baru</div><div class="value">{{ r.versi_baru|length }}</div></div>
+          <div class="stat"><div class="label">Versi Berubah</div><div class="value">{{ r.versi_berubah|length }}</div></div>
+          <div class="stat"><div class="label">Transaksi Baru</div><div class="value">{{ r.transaksi_baru|default:0 }}</div></div>
+          <div class="stat"><div class="label">Transaksi Berubah / Dihapus</div><div class="value">{{ r.transaksi_berubah|default:0 }} / {{ r.transaksi_dihapus|default:0 }}</div></div>
+        </div>
+
+        {% if r.versi_baru %}
+          <h3 class="mb-8">Versi anggaran baru</h3>
+          <div class="table-wrap mb-16">
+            <table class="table compact">
+              <thead><tr><th>Tahun</th><th>Sumber Dana</th><th>Versi</th><th>Penanda revisi ARKAS</th><th class="num">Total Pagu</th><th>Pengesahan</th><th>Catatan</th></tr></thead>
+              <tbody>
+                {% for v in r.versi_baru %}
+                  <tr>
+                    <td>{{ v.tahun }}</td>
+                    <td>{{ v.sumber }}</td>
+                    <td><span class="badge {% if v.jenis_versi == 'AWAL' %}badge-info{% elif v.jenis_versi == 'PERUBAHAN' %}badge-purple{% else %}badge-warn{% endif %}">{{ v.label }}</span></td>
+                    <td class="mono">is_revisi = {{ v.is_revisi }}</td>
+                    <td class="num">{{ v.total_pagu|rupiah }}</td>
+                    <td>{% if v.is_approve %}<span class="badge badge-ok">Disahkan</span>{% else %}<span class="badge badge-warn">Belum disahkan</span>{% endif %}</td>
+                    <td>{% if v.anomali %}<span class="badge badge-danger">Anomali lintas kelompok</span><div class="small muted mt-4">{{ v.label_anomali }}</div>{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        {% if r.versi_aktif_baru %}
+          <h3 class="mb-8">Versi aktif setelah sinkronisasi (2027+)</h3>
+          <div class="table-wrap mb-16">
+            <table class="table compact">
+              <thead><tr><th>Tahun</th><th>Sumber Dana</th><th>Versi Aktif</th><th>Status</th><th>Keterangan</th></tr></thead>
+              <tbody>
+                {% for a in r.versi_aktif_baru %}
+                  <tr>
+                    <td>{{ a.tahun }}</td>
+                    <td>{{ a.sumber }}</td>
+                    <td><span class="badge {% if a.jenis_versi == 'AWAL' %}badge-info{% elif a.jenis_versi == 'PERUBAHAN' %}badge-purple{% else %}badge-warn{% endif %}">{{ a.label }}</span> <span class="tiny muted">rev {{ a.is_revisi }}</span></td>
+                    <td>
+                      {% if a.is_approve %}<span class="badge badge-ok">Disahkan</span>
+                      {% else %}<span class="badge badge-warn">Belum disahkan &middot; uji coba</span>{% endif %}
+                    </td>
+                    <td class="small">
+                      {% if a.menggantikan %}
+                        Menggantikan {{ a.menggantikan.label }} (rev {{ a.menggantikan.is_revisi }}) yang menjadi riwayat/nonaktif.
+                      {% elif a.berubah %}
+                        Versi aktif sebelumnya belum ada / berubah.
+                      {% else %}
+                        Tetap versi aktif sebelumnya.
+                      {% endif %}
+                      {% if not a.is_approve %}<div class="muted">Dipilih karena belum ada versi yang disahkan (masa review dinas).</div>{% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        {% if r.perubahan_versi %}
+          <h3 class="mb-8">Perbandingan versi &amp; dampak realisasi</h3>
+          <p class="small muted">Transaksi lama tidak diubah. Realisasi berjalan tetap dihitung dan dipadankan ke anggaran induk versi baru memakai bulan RAPBS + kode rekening.</p>
+          {% for p in r.perubahan_versi %}
+            {% include "bridge/_perbandingan_versi.html" with p=p %}
+          {% endfor %}
+        {% endif %}
+
+        {% if r.versi_berubah %}
+          <h3 class="mb-8">Versi anggaran berubah (pagu/RAPBS/status pengesahan)</h3>
+          <div class="table-wrap mb-16">
+            <table class="table compact">
+              <thead><tr><th>Tahun</th><th>Sumber Dana</th><th>Versi</th><th class="num">Total Pagu di ARKAS</th><th>Pengesahan</th><th>Catatan</th></tr></thead>
+              <tbody>
+                {% for v in r.versi_berubah %}
+                  <tr>
+                    <td>{{ v.tahun }}</td><td>{{ v.sumber }}</td>
+                    <td><span class="badge badge-warn">{{ v.label }}</span></td>
+                    <td class="num">{{ v.total_pagu|rupiah }}</td>
+                    <td>{% if v.is_approve %}<span class="badge badge-ok">Disahkan</span>{% else %}<span class="badge badge-warn">Belum disahkan</span>{% endif %}</td>
+                    <td>{% if v.anomali %}<span class="badge badge-danger">Anomali lintas kelompok</span>{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+
+        {% if r.versi_dihapus %}
+          <h3 class="mb-8">Versi yang dihapus / di-soft-delete di ARKAS</h3>
+          <ul class="mb-16">
+            {% for v in r.versi_dihapus %}<li>{{ v.tahun }} · {{ v.sumber }} · {{ v.label }} <span class="muted small">(akan dikeluarkan dari versi aktif)</span></li>{% endfor %}
+          </ul>
+        {% endif %}
+
+        {% if r.anomali_baru %}
+          <div class="note note-warn mb-16">
+            <strong>Anomali pergeseran lintas kelompok (diimpor apa adanya):</strong>
+            <ul style="margin:6px 0 0;padding-left:18px">
+              {% for a in r.anomali_baru %}<li>{{ a.tahun }} {{ a.sumber }} — {{ a.label }}: {{ a.deskripsi }}</li>{% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <div class="note mb-16">
+          Transaksi ARKAS: <strong>{{ r.transaksi_baru|default:0 }}</strong> baru,
+          <strong>{{ r.transaksi_berubah|default:0 }}</strong> berubah,
+          <strong>{{ r.transaksi_dihapus|default:0 }}</strong> tidak ada lagi di ARKAS.
+          Tahun terdampak: {% for th in r.tahun_terdampak %}<span class="badge badge-info">{{ th }}</span> {% empty %}—{% endfor %}
+        </div>
+      {% endwith %}
+
+      {% if boleh_ubah %}
+        <div class="row">
+          <form method="post" action="{% url 'bridge:sinkron_terapkan' pending.pk %}" style="margin:0">
+            {% csrf_token %}
+            <button class="btn btn-primary" type="submit">✓ Aktifkan Versi Baru &amp; Impor</button>
+          </form>
+          <form method="post" action="{% url 'bridge:sinkron_batal' pending.pk %}" style="margin:0">
+            {% csrf_token %}
+            <button class="btn btn-danger" type="submit">Batalkan</button>
+          </form>
+          <span class="small muted">Data ARKAS dibaca ulang saat konfirmasi untuk memastikan yang diimpor adalah kondisi terbaru.</span>
+        </div>
+      {% else %}
+        <div class="note">Hanya Admin/Bendahara yang dapat mengonfirmasi perubahan.</div>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><div class="title">Riwayat Sinkronisasi</div></div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>#</th><th>Waktu</th><th>Status</th><th>Dipicu</th><th>Ringkasan</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          {% for b in riwayat %}
+            <tr>
+              <td class="muted">{{ b.pk }}</td>
+              <td class="nowrap">{{ b.mulai|date:"d M Y H:i" }}</td>
+              <td>
+                {% if b.status == "DITERAPKAN" %}<span class="badge badge-ok">Diterapkan</span>
+                {% elif b.status == "TIDAK_ADA_PERUBAHAN" %}<span class="badge badge-muted">Tidak ada perubahan</span>
+                {% elif b.status == "MENUNGGU_KONFIRMASI" %}<span class="badge badge-warn">Menunggu konfirmasi</span>
+                {% elif b.status == "GAGAL" %}<span class="badge badge-danger">Gagal</span>
+                {% else %}<span class="badge badge-muted">{{ b.get_status_display }}</span>{% endif %}
+              </td>
+              <td>{% firstof b.dipicu_oleh.get_full_name b.dipicu_oleh.username "—" %}</td>
+              <td class="small">
+                {% if b.ringkasan %}
+                  {% if b.status == "DITERAPKAN" or b.status == "MENUNGGU_KONFIRMASI" %}
+                    {{ b.ringkasan.versi_baru|length }} versi baru · {{ b.ringkasan.versi_berubah|length }} berubah · {{ b.ringkasan.transaksi_baru|default:0 }} trx baru · {{ b.ringkasan.transaksi_berubah|default:0 }} trx berubah
+                    <details class="diff mt-4"><summary>Detail JSON</summary><pre>{{ b.ringkasan|pprint }}</pre></details>
+                  {% else %}—{% endif %}
+                {% else %}—{% endif %}
+              </td>
+              <td class="small">{{ b.pesan|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="empty">Belum ada riwayat sinkronisasi.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

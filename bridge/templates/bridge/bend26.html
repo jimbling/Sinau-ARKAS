@@ -1,0 +1,220 @@
+{% load bridge_extras %}<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEND26 — Bukti Pengeluaran Kas</title>
+<style>
+  @page { size: 215.9mm 355.6mm; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #e9edf0; font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #000;
+    font-size: 9pt; line-height: 1.25;
+  }
+  .toolbar {
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 18px; background: #0e2925; color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25);
+    font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px;
+  }
+  .toolbar .tb-judul { font-weight: 700; margin-right: 8px; }
+  .toolbar .tb-info { color: #b9d6cd; margin-right: auto; }
+  .toolbar a, .toolbar button {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(255,255,255,.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; font-family: inherit;
+  }
+  .toolbar a:hover, .toolbar button:hover { background: rgba(255,255,255,.18); text-decoration: none; }
+  .toolbar .utama { background: #1f9d7a; border-color: #1f9d7a; color: #06231d; }
+  .toolbar .utama:hover { background: #2bb48d; }
+  .lembar-kerja { padding: 22px 0 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .page {
+    width: 612pt; height: 1008pt; background: #fff; position: relative; overflow: hidden;
+    box-shadow: 0 14px 40px -18px rgba(10, 30, 36, .45); flex: none;
+  }
+  .slip { position: relative; width: 612pt; height: 504pt; overflow: hidden; }
+  .slip + .slip { border-top: 0; }
+
+  .lembar-label { position: absolute; left: 57pt; top: 21pt; font-style: italic; font-size: 9.5pt; }
+  .bend-label { position: absolute; right: 48pt; top: 21pt; font-style: italic; font-size: 9.5pt; }
+  .judul { position: absolute; left: 0; right: 0; top: 34pt; text-align: center; font-size: 10.5pt; font-weight: 700; letter-spacing: .15pt; }
+  .judul span { border-bottom: 1pt solid #000; padding-bottom: 1.6pt; }
+
+  .baris { position: absolute; left: 57pt; right: 42pt; display: flex; align-items: flex-start; font-size: 9.2pt; }
+  .baris .label { width: 159pt; flex: none; }
+  .baris .titik { width: 15pt; flex: none; }
+  .baris .isi { flex: 1; min-width: 0; }
+  .baris.r1 { top: 63pt; }
+  .baris.r2 { top: 83.5pt; }
+  .baris.r3 { top: 100pt; }
+  .baris .isi.tebal-miring { font-weight: 700; font-style: italic; }
+  .baris .isi.paragraf { line-height: 1.28; text-align: justify; text-justify: inter-word; padding-right: 4pt; }
+
+  .terbilang-label { position: absolute; left: 57pt; top: 188.5pt; font-size: 10pt; }
+  .terbilang-box {
+    position: absolute; left: 166pt; top: 185.5pt; width: 112pt; height: 17.5pt; background: #d9d9d9;
+    display: flex; align-items: center; justify-content: flex-end; padding-right: 7pt;
+    font-weight: 700; font-style: italic; font-size: 10.5pt; letter-spacing: .1pt;
+  }
+  .tgl-ttd { position: absolute; left: 392pt; top: 201pt; width: 176pt; display: flex; justify-content: space-between; font-size: 9.2pt; }
+  .tgl-ttd .tanggal { white-space: nowrap; }
+
+  .ttd { position: absolute; top: 216pt; left: 50pt; width: 537pt; display: flex; }
+  .ttd .kolom { text-align: center; font-size: 9.2pt; }
+  .ttd .kiri { width: 153pt; }
+  .ttd .tengah { width: 189pt; }
+  .ttd .kanan { width: 195pt; }
+  .ttd .jabatan { height: 30pt; line-height: 1.3; }
+  .ttd .ruang { height: 40pt; }
+  .ttd .nama {
+    font-weight: 700; text-decoration: underline; font-size: 9.2pt; min-height: 13pt; white-space: nowrap;
+    display: inline-block; padding: 0 2pt; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ttd .titik-tangan { display: inline-block; border-bottom: 1pt dotted #000; width: 78pt; height: 10pt; }
+  .ttd .nip { font-size: 9pt; white-space: nowrap; margin-top: 1pt; }
+
+  .kotak {
+    position: absolute; left: 55pt; top: 330pt; width: 526pt; height: 105pt; border: 1.6pt solid #000;
+    display: flex; font-size: 8.6pt; background: #fff;
+  }
+  .kotak .sel { position: relative; height: 100%; padding: 4pt 6pt 0; overflow: hidden; }
+  .kotak .sel1 { width: 147pt; border-right: 1.3pt solid #000; text-align: center; padding-top: 3pt; }
+  .kotak .sel2 { width: 188pt; border-right: 1.3pt solid #000; }
+  .kotak .sel3 { flex: 1; }
+  .kotak .judul-sel { font-size: 8.6pt; margin-bottom: 1pt; }
+  .kotak .tanda-tangan-bawah { position: absolute; left: 0; right: 0; bottom: 13pt; text-align: center; font-size: 8.6pt; }
+  .pajak-row { display: grid; grid-template-columns: 74pt 1fr 34pt; align-items: baseline; line-height: 1.42; }
+  .pajak-row .rp { text-align: left; }
+  .pajak-row .nilai { text-align: right; }
+  .pajak-row.total { border-top: 1pt solid #000; margin-top: 1pt; padding-top: 1pt; }
+  .pajak-row.total .rp { text-align: center; }
+  .buku-row { display: flex; align-items: baseline; line-height: 1.55; }
+  .buku-row .lbl { width: 62pt; flex: none; }
+  .buku-row .val { flex: 1; }
+  .buku-row .no { white-space: nowrap; padding-left: 6pt; }
+  .buku-row .val.rek { font-size: 8.4pt; letter-spacing: -.1pt; white-space: nowrap; }
+  .spasi { height: 3pt; }
+
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none !important; }
+    .lembar-kerja { padding: 0; display: block; }
+    .page { box-shadow: none; margin: 0; break-after: page; page-break-after: always; }
+    .page:last-child { break-after: auto; page-break-after: auto; }
+    .slip { break-inside: avoid; page-break-inside: avoid; }
+  }
+  @media screen and (max-width: 860px) {
+    .lembar-kerja { padding: 12px 0 24px; }
+  }
+</style>
+</head>
+<body>
+{% if not untuk_pdf %}
+<div class="toolbar">
+  <span class="tb-judul">BEND26 — Bukti Pengeluaran Kas</span>
+  <span class="tb-info">{{ jumlah }} transaksi · {{ halaman|length }} halaman F4 portrait (2 transaksi/halaman)</span>
+  <a href="{% url 'bridge:cetak_pilih' %}">← Kembali</a>
+  <button type="button" class="utama" onclick="window.print()">▣ Cetak</button>
+  <a href="{% url 'bridge:cetak_pdf' %}?ids={{ ids_csv }}" target="_blank" rel="noopener">⤓ Unduh PDF</a>
+</div>
+{% endif %}
+
+<div class="lembar-kerja">
+{% for page in halaman %}
+  <div class="page">
+    {% for s in page %}
+      <div class="slip">
+        <div class="lembar-label">Lembar:&nbsp; {{ s.lembar }}</div>
+        <div class="bend-label">Bend 26 a</div>
+        <div class="judul"><span>BUKTI PENGELUARAN KAS</span></div>
+
+        <div class="baris r1">
+          <div class="label">Terima dari</div><div class="titik">:</div>
+          <div class="isi">{{ s.terima_dari }}</div>
+        </div>
+        <div class="baris r2">
+          <div class="label">Uang sebesar</div><div class="titik">:</div>
+          <div class="isi tebal-miring">{{ s.terbilang }}</div>
+        </div>
+        <div class="baris r3">
+          <div class="label">Yaitu untuk pembayaran</div><div class="titik">:</div>
+          <div class="isi paragraf">{{ s.teks }}</div>
+        </div>
+
+        <div class="terbilang-label">TERBILANG Rp.</div>
+        <div class="terbilang-box">{{ s.rupiah }}</div>
+
+        <div class="tgl-ttd">
+          <span>{{ s.tempat }},</span>
+          <span class="tanggal">{{ s.tanggal_panjang }}</span>
+        </div>
+
+        <div class="ttd">
+          <div class="kolom kiri">
+            <div class="jabatan">Mengetahui dan Menyetujui<br>Kepala sekolah</div>
+            <div class="ruang"></div>
+            {% if s.kepala_sekolah %}
+              <div class="nama">{{ s.kepala_sekolah }}</div>
+              <div class="nip">{% if s.nip_kepsek %}NIP {{ s.nip_kepsek }}{% endif %}</div>
+            {% else %}
+              <div class="titik-tangan"></div>
+              <div class="nip">&nbsp;</div>
+            {% endif %}
+          </div>
+          <div class="kolom tengah">
+            <div class="jabatan"><br>{{ s.bendahara }}</div>
+            <div class="ruang"></div>
+            {% if s.nama_bendahara %}
+              <div class="nama">{{ s.nama_bendahara }}</div>
+              <div class="nip">{% if s.nip_bendahara %}NIP {{ s.nip_bendahara }}{% endif %}</div>
+            {% else %}
+              <div class="titik-tangan"></div>
+              <div class="nip">&nbsp;</div>
+            {% endif %}
+          </div>
+          <div class="kolom kanan">
+            <div class="jabatan"><br>Yang menerima,</div>
+            <div class="ruang"></div>
+            <div class="titik-tangan"></div>
+            <div class="nip">&nbsp;</div>
+          </div>
+        </div>
+
+        <div class="kotak">
+          <div class="sel sel1">
+            <div class="judul-sel">Barang tersebut telah diterima<br>dengan cukup baik</div>
+            <div class="tanda-tangan-bawah">( .............................. )</div>
+          </div>
+          <div class="sel sel2">
+            <div class="judul-sel">Telah dipungut :</div>
+            <div class="pajak-row"><span>PPN</span><span class="rp">Rp</span><span class="nilai">{% if s.pajak.ppn %}{{ s.pajak.ppn|rupiah }}{% else %}-{% endif %}</span></div>
+            {% if s.trx.is_pph_21 or s.pajak.pph21 %}<div class="pajak-row"><span>PPH 21</span><span class="rp">Rp</span><span class="nilai">{% if s.pajak.pph21 %}{{ s.pajak.pph21|rupiah }}{% else %}-{% endif %}</span></div>{% endif %}
+            {% if s.trx.is_pph_22 or s.pajak.pph22 %}<div class="pajak-row"><span>PPH 22</span><span class="rp">Rp</span><span class="nilai">{% if s.pajak.pph22 %}{{ s.pajak.pph22|rupiah }}{% else %}-{% endif %}</span></div>{% endif %}
+            <div class="pajak-row"><span>PPH 23 2%</span><span class="rp">Rp</span><span class="nilai">{% if s.pajak.pph23 %}{{ s.pajak.pph23|rupiah }}{% else %}-{% endif %}</span></div>
+            <div class="pajak-row"><span>PHR 8%</span><span class="rp">Rp</span><span class="nilai">{% if s.pajak.phr %}{{ s.pajak.phr|rupiah }}{% else %}-{% endif %}</span></div>
+            <div class="pajak-row total"><span></span><span class="rp">Rp</span><span class="nilai">{% if s.pajak.total %}{{ s.pajak.total|rupiah }}{% else %}-{% endif %}</span></div>
+            <div class="tanda-tangan-bawah">( .............................. )</div>
+          </div>
+          <div class="sel sel3">
+            <div class="judul-sel">Telah dibukukan :</div>
+            <div class="buku-row">
+              <span class="lbl">Buku Tgl</span><span class="val">{{ s.tanggal_pendek }}</span><span class="no">No: {{ s.no_bukti }}</span>
+            </div>
+            <div class="buku-row">
+              <span class="lbl">BKP Rek</span><span class="val rek">{{ s.bkp_rek }}</span>
+            </div>
+            <div class="tanda-tangan-bawah">( .............................. )</div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endfor %}
+</div>
+
+{% if auto_print and not untuk_pdf %}
+<script>
+  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });
+</script>
+{% endif %}
+</body>
+</html>

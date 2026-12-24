@@ -1,0 +1,262 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{{ kembali_url }}">← Kembali ke BKU</a>
+{% endblock %}
+{% block content %}
+<div class="form-shell">
+  <div class="card form-main">
+    <div class="card-head">
+      <div>
+        <div class="title">{{ judul }}</div>
+        <div class="sub">
+          {% if jenis == "terima" %}Penerimaan dana non tunai dari pusat (bukan transaksi belanja).
+          {% elif jenis == "transfer" %}Pemindahan saldo dari Bank/Non Tunai ke Kas Tunai (bukan belanja).
+          {% elif jenis == "setoran" %}Entri mutasi pajak/SIPLah tersendiri (bukan realisasi belanja).
+          {% else %}Form BKU{% endif %}
+        </div>
+      </div>
+      <span class="badge badge-warn">{{ periode.nama_bulan }} {{ periode.tahun }} · {{ sumber.nama }}</span>
+    </div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+
+        {% if jenis == "terima" %}
+          <div class="form-section">
+            <div class="section-title">Data penerimaan dana</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="{{ form.tanggal.id_for_label }}">{{ form.tanggal.label }}</label>
+                {{ form.tanggal }}
+                {% if form.tanggal.help_text %}<span class="helptext">{{ form.tanggal.help_text }}</span>{% endif %}
+                {{ form.tanggal.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.tanggal_transfer.id_for_label }}">{{ form.tanggal_transfer.label }}</label>
+                {{ form.tanggal_transfer }}
+                {% if form.tanggal_transfer.help_text %}<span class="helptext">{{ form.tanggal_transfer.help_text }}</span>{% endif %}
+                {{ form.tanggal_transfer.errors }}
+              </div>
+              <div class="field full">
+                <label>{{ form.tahap.label }}</label>
+                <div class="stage-pick">
+                  {% for t in tahapan_penerimaan %}
+                    <label class="stage-pick-card {% if t.ada %}recorded{% endif %} {% if trx and trx.tahap == t.tahap %}current{% endif %}">
+                      <input type="radio" name="tahap" value="{{ t.tahap }}"
+                             {% if form.tahap.value|stringformat:"s" == t.tahap %}checked{% endif %}
+                             {% if t.ada and not trx %}disabled{% elif t.ada and trx and trx.tahap != t.tahap %}disabled{% endif %}
+                             {% if not t.ada or trx and trx.tahap == t.tahap %}required{% endif %}>
+                      <span class="spc-body">
+                        <span class="spc-title">{{ t.label }}</span>
+                        <span class="spc-note">{% if t.ada %}Sudah dicatat{% if t.trx %} · Rp {{ t.trx.saldo|rupiah }}{% endif %}{% else %}Belum dicatat{% endif %}</span>
+                      </span>
+                      <span class="spc-badge">{% if t.ada %}✓{% else %}+{% endif %}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+                {% if form.tahap.help_text %}<span class="helptext">{{ form.tahap.help_text }}</span>{% endif %}
+                {{ form.tahap.errors }}
+              </div>
+              <div class="field full">
+                <label for="{{ form.saldo.id_for_label }}">{{ form.saldo.label }}</label>
+                {{ form.saldo }}
+                {% if form.saldo.help_text %}<span class="helptext">{{ form.saldo.help_text }}</span>{% endif %}
+                {{ form.saldo.errors }}
+              </div>
+            </div>
+            <details class="form-optional">
+              <summary>Detail opsional (No. bukti / keterangan)</summary>
+              <div class="form-grid mt-8">
+                <div class="field">
+                  <label for="{{ form.no_bukti.id_for_label }}">{{ form.no_bukti.label }}</label>
+                  {{ form.no_bukti }}
+                  {{ form.no_bukti.errors }}
+                </div>
+                <div class="field full">
+                  <label for="{{ form.keterangan.id_for_label }}">{{ form.keterangan.label }}</label>
+                  {{ form.keterangan }}
+                  {% if form.keterangan.help_text %}<span class="helptext">{{ form.keterangan.help_text }}</span>{% endif %}
+                  {{ form.keterangan.errors }}
+                </div>
+              </div>
+            </details>
+          </div>
+        {% elif jenis == "transfer" %}
+          <div class="form-section">
+            <div class="section-title">Data penarikan tunai</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="{{ form.tanggal.id_for_label }}">{{ form.tanggal.label }}</label>
+                {{ form.tanggal }}
+                {% if form.tanggal.help_text %}<span class="helptext">{{ form.tanggal.help_text }}</span>{% endif %}
+                {{ form.tanggal.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.jumlah.id_for_label }}">{{ form.jumlah.label }}</label>
+                {{ form.jumlah }}
+                {{ form.jumlah.errors }}
+              </div>
+              <div class="field full">
+                <label for="{{ form.no_bukti.id_for_label }}">{{ form.no_bukti.label }}</label>
+                {{ form.no_bukti }}
+                {{ form.no_bukti.errors }}
+              </div>
+            </div>
+            <div class="transfer-preview" id="transfer-preview" aria-live="polite">
+              Masukkan nominal untuk melihat efek perpindahan saldo.
+            </div>
+          </div>
+        {% elif jenis == "setoran" %}
+          <div class="form-section">
+            <div class="section-title">Data transaksi</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="{{ form.tanggal.id_for_label }}">{{ form.tanggal.label }}</label>
+                {{ form.tanggal }}
+                {{ form.tanggal.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.tanggal_kegiatan.id_for_label }}">{{ form.tanggal_kegiatan.label }}</label>
+                {{ form.tanggal_kegiatan }}
+                {{ form.tanggal_kegiatan.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.no_bukti.id_for_label }}">{{ form.no_bukti.label }}</label>
+                {{ form.no_bukti }}
+                {{ form.no_bukti.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.kode_bku.id_for_label }}">{{ form.kode_bku.label }}</label>
+                {{ form.kode_bku }}
+                {{ form.kode_bku.errors }}
+              </div>
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="section-title">Mutasi &amp; kriteria pembayaran</div>
+            <div class="form-grid">
+              <div class="field full">
+                <label>{{ form.metode_pembayaran.label }}</label>
+                <div class="radio-cards">{{ form.metode_pembayaran }}</div>
+                {% if form.metode_pembayaran.help_text %}<span class="helptext">{{ form.metode_pembayaran.help_text }}</span>{% endif %}
+                {{ form.metode_pembayaran.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.kode_rekening.id_for_label }}">{{ form.kode_rekening.label }}</label>
+                {{ form.kode_rekening }}
+                {{ form.kode_rekening.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.saldo.id_for_label }}">{{ form.saldo.label }}</label>
+                {{ form.saldo }}
+                {{ form.saldo.errors }}
+              </div>
+              <div class="field full">
+                <label for="{{ form.uraian.id_for_label }}">{{ form.uraian.label }}</label>
+                {{ form.uraian }}
+                {% if form.uraian.help_text %}<span class="helptext">{{ form.uraian.help_text }}</span>{% endif %}
+                {{ form.uraian.errors }}
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{% if trx %}Simpan Perubahan{% else %}Simpan{% endif %}</button>
+          <a class="btn" href="{{ kembali_url }}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <aside class="form-side">
+    {% if jenis == "terima" %}
+      <div class="side-card">
+        <div class="side-title">Ringkasan penerimaan</div>
+        <dl class="side-kv">
+          <dt>Pos kas</dt><dd><span class="badge badge-info">Bank / Non Tunai</span></dd>
+          <dt>RAPBS / pagu</dt><dd>Tidak memakai</dd>
+          <dt>BEND26</dt><dd>Tidak masuk</dd>
+          <dt>Realisasi</dt><dd>Tidak dihitung</dd>
+          <dt>Batas tahap</dt><dd>2 tahap per tahun</dd>
+        </dl>
+      </div>
+      <div class="side-card">
+        <div class="side-title">Status tahap {{ tahun }}</div>
+        <ul class="side-steps">
+          {% for t in tahapan_penerimaan %}
+            <li class="{% if t.ada %}done{% endif %}">
+              <span class="ss-dot">{% if t.ada %}✓{% else %}{{ t.tahap }}{% endif %}</span>
+              <span><strong>{{ t.label }}</strong><br><span class="tiny muted">{% if t.ada %}Rp {{ t.trx.saldo|rupiah }} · {{ t.trx.tanggal|date:"d/m/Y" }}{% else %}Belum dicatat{% endif %}</span></span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="side-note">
+        Tanggal transfer dari pusat tidak boleh setelah tanggal dana diterima di sekolah.
+        Tanggal dana diterima menentukan bulan BKU.
+      </div>
+    {% elif jenis == "transfer" %}
+      <div class="side-card">
+        <div class="side-title">Saldo pos</div>
+        <dl class="side-kv">
+          <dt>Bank / Non Tunai</dt><dd><strong>Rp {{ saldo_bank|default:0|rupiah }}</strong></dd>
+          <dt>Kas Tunai</dt><dd>Rp {{ saldo_tunai|default:0|rupiah }}</dd>
+          <dt>Dana pusat pertama</dt><dd>{% if tgl_dana_pertama %}{{ tgl_dana_pertama|date:"d/m/Y" }}{% else %}<span class="badge badge-danger">belum ada</span>{% endif %}</dd>
+        </dl>
+      </div>
+      <div class="side-note">
+        Tarik Tunai dicatat sebagai <strong>2 baris BKU</strong>: Tarik Tunai (Bank keluar) dan
+        Pergeseran Uang di Bank (Kas Tunai masuk). Total saldo tetap; bukan realisasi/pagu dan tidak masuk BEND26.
+        {% if trx %}<br>Saldo di atas dihitung tanpa Tarik Tunai ini, sebagai saldo tersedia untuk perubahan.{% endif %}
+      </div>
+    {% elif jenis == "setoran" %}
+      <div class="side-card">
+        <div class="side-title">Ketentuan setoran</div>
+        <ul class="side-list">
+          <li>Dicatat sebagai entri BKU tersendiri.</li>
+          <li>Tidak dihitung sebagai realisasi belanja/pagu.</li>
+          <li>Tidak masuk BEND26.</li>
+          <li>Pos kas otomatis: SIPLah → Bank/Non Tunai; Tunai &amp; Ekstrakurikuler → Kas Tunai.</li>
+        </ul>
+      </div>
+      <div class="side-note">
+        Contoh: Terima PPh 23 (BNU) lalu Setor PPh 23 (BPU) dengan nilai sama, atau Terima/Setor SIPLah.
+      </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var jumlah = document.getElementById("id_jumlah");
+  var preview = document.getElementById("transfer-preview");
+  if (!jumlah || !preview) return;
+  var bank = {{ saldo_bank|default:0 }};
+  var tunai = {{ saldo_tunai|default:0 }};
+  function rp(n) {
+    try { return "Rp " + Number(n).toLocaleString("id-ID"); }
+    catch (e) { return "Rp " + n; }
+  }
+  function update() {
+    var v = parseInt(String(jumlah.value || "").replace(/[^0-9]/g, ""), 10) || 0;
+    if (!v) {
+      preview.innerHTML = "Masukkan nominal untuk melihat efek perpindahan saldo.";
+      return;
+    }
+    preview.innerHTML =
+      "<div class='tp-row'><span>Bank / Non Tunai</span><strong>" + rp(bank) + " → " + rp(bank - v) + "</strong></div>" +
+      "<div class='tp-row'><span>Kas Tunai</span><strong>" + rp(tunai) + " → " + rp(tunai + v) + "</strong></div>" +
+      "<div class='tp-row tp-total'><span>Total saldo</span><strong>" + rp(bank + tunai) + " (tetap)</strong></div>" +
+      "<div class='tiny muted mt-4'>Pratinjau memakai saldo tersedia saat ini; validasi tanggal dan saldo tersedia tetap dilakukan sistem saat disimpan.</div>";
+  }
+  jumlah.addEventListener("input", update);
+  update();
+})();
+</script>
+{% endblock %}

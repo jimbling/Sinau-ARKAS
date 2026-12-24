@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+snapshots/
+staticfiles/
+backup/
+media/
+*.log
+.idea/
+.vscode/
+uji_data/

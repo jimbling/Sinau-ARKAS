@@ -1,0 +1,365 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Rekapitulasi{% endblock %}
+{% block content %}
+
+<div class="card">
+  <div class="card-body">
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-tahun">Tahun</label>
+        <select name="tahun" id="f-tahun" class="input" onchange="this.form.submit()">
+          {% for th in tahun_tersedia %}<option value="{{ th }}" {% if th == tahun %}selected{% endif %}>{{ th }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-sumber">Sumber dana</label>
+        <select name="sumber" id="f-sumber" class="input" onchange="this.form.submit()">
+          <option value="">Semua sumber dana</option>
+          {% for s in sumber_tersedia %}<option value="{{ s.id }}" {% if s.id == sumber_id %}selected{% endif %}>{{ s.nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-bulan">Bulan</label>
+        <select name="bulan" id="f-bulan" class="input" onchange="this.form.submit()">
+          <option value="">Setahun penuh (Jan–Des)</option>
+          {% for p in periode_list %}<option value="{{ p.bulan }}" {% if p.bulan == bulan %}selected{% endif %}>{{ p.nama_bulan }}</option>{% endfor %}
+        </select>
+      </div>
+      <noscript><button class="btn btn-primary" type="submit">Terapkan</button></noscript>
+      <a class="btn btn-ghost" href="{% url 'bridge:transaksi_list' %}">Reset</a>
+    </form>
+  </div>
+</div>
+
+{% if rekap.ada_melebihi %}
+  <div class="alert alert-error mb-16">
+    <strong>Perhatian:</strong> ada kelompok belanja yang realisasi kumulatifnya melebihi pagu tahunan {{ tahun }}.
+  </div>
+{% endif %}
+
+<div class="grid cols-4 mb-16">
+  <div class="stat primary">
+    <div class="label">Pagu Anggaran {{ tahun }}</div>
+    <div class="value">Rp {{ rekap.total_pagu|rupiah }}</div>
+    <div class="hint">7 kelompok belanja · RAPBS terkini{% if sumber_id %} · sumber terpilih{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="label">{% if bulan %}Realisasi {{ rekap.nama_bulan }} {{ tahun }}{% else %}Realisasi Tahun {{ tahun }}{% endif %}</div>
+    <div class="value">Rp {{ rekap.total_realisasi|rupiah }}</div>
+    <div class="hint">
+      {% if bulan %}s.d. {{ rekap.nama_bulan }}: Rp {{ rekap.total_realisasi_ytd|rupiah }}{% else %}{{ rekap.persen_total|persen }}% dari pagu tahunan{% endif %}
+    </div>
+  </div>
+  <div class="stat {% if rekap.total_sisa < 0 %}danger{% endif %}">
+    <div class="label">Sisa Pagu</div>
+    <div class="value">Rp {{ rekap.total_sisa|rupiah }}</div>
+    <div class="hint">Pagu tahunan − realisasi s.d. {% if bulan %}{{ rekap.nama_bulan }}{% else %}Desember{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Serapan</div>
+    <div class="value">{{ rekap.persen_total|persen }}%</div>
+    <div class="hint">{{ rekap.total_item }} item belanja {% if bulan %}di {{ rekap.nama_bulan }}{% else %}setahun{% endif %}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">
+        7 Pagu Anggaran {% if bulan %}— Realisasi {{ rekap.nama_bulan }} {{ tahun }}{% else %}— Tahun {{ tahun }}{% endif %}
+      </div>
+      <div class="sub">
+        {% if bulan %}
+          Pagu Anggaran = pagu tahunan 7 kelompok; Realisasi = belanja {{ rekap.nama_bulan }} {{ tahun }};
+          Sisa = pagu tahunan − realisasi s.d. {{ rekap.nama_bulan }}.
+        {% else %}
+          Pagu Anggaran = pagu tahunan 7 kelompok (RAPBS terkini); Realisasi = seluruh belanja terealisasi tahun {{ tahun }}.
+        {% endif %}
+        Kategori mengikuti kode rekening anggaran induk.
+      </div>
+    </div>
+    <div class="row">
+      {% for v in rekap.versi %}
+        <span class="badge {% if v.is_approve %}badge-ok{% else %}badge-warn{% endif %}" title="{{ v.label_versi }} · rev {{ v.is_revisi }}">
+          {{ v.nama_sumber_dana }}: {{ v.label_versi }}{% if not v.is_approve %} · belum disahkan{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table" id="tabel-7-pagu">
+        <thead>
+          <tr>
+            <th style="width:34px">#</th>
+            <th>Kelompok Belanja</th>
+            <th class="num">Pagu Anggaran (Tahun)</th>
+            <th class="num">Realisasi {% if bulan %}{{ rekap.nama_bulan }}{% else %}Tahun{% endif %}</th>
+            <th class="num">Sisa Pagu</th>
+            <th style="min-width:170px">Serapan</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in rekap.baris %}
+            <tr>
+              <td class="muted">{{ forloop.counter }}</td>
+              <td>
+                <div class="kel-name">{{ b.kelompok.nama }}</div>
+                <div class="kel-code">kode {{ b.kelompok.kode_rentang }}</div>
+              </td>
+              <td class="num">
+                <div>{{ b.pagu_tahun|rupiah }}</div>
+                {% if bulan %}<div class="tiny muted">Rencana {{ rekap.nama_bulan }}: {{ b.pagu_bulan|rupiah }}</div>{% endif %}
+              </td>
+              <td class="num">
+                <div>{{ b.realisasi|rupiah }}</div>
+                {% if bulan %}<div class="tiny muted">s.d. {{ rekap.nama_bulan }}: {{ b.realisasi_ytd|rupiah }}</div>{% endif %}
+                {% if b.jumlah_item %}
+                  <div class="tiny"><a class="rekap-link" href="#rincian-{{ b.kelompok.kode }}">{{ b.jumlah_item }} item</a></div>
+                {% endif %}
+              </td>
+              <td class="num {% if b.sisa < 0 %}text-danger{% endif %}" style="font-weight:600">
+                {% if b.sisa < 0 %}({{ b.sisa|rupiah }}){% else %}{{ b.sisa|rupiah }}{% endif %}
+              </td>
+              <td>
+                <div class="row gap-8" style="flex-wrap:nowrap">
+                  <div class="bar grow {% if b.status == 'melebihi' %}danger{% elif b.persen >= 80 %}warn{% else %}ok{% endif %}"><span style="width: {% if b.persen > 100 %}100{% else %}{{ b.persen }}{% endif %}%"></span></div>
+                  <span class="small muted nowrap" style="width:52px;text-align:right">{{ b.persen|persen }}%</span>
+                </div>
+              </td>
+              <td>
+                {% if b.status == 'melebihi' %}<span class="badge badge-danger"><span class="dot"></span> Melebihi pagu</span>
+                {% elif b.status == 'habis' %}<span class="badge badge-warn"><span class="dot"></span> Pagu habis</span>
+                {% elif b.status == 'belum' %}<span class="badge badge-muted">Belum ada realisasi</span>
+                {% else %}<span class="badge badge-ok"><span class="dot"></span> Aman</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">TOTAL 7 PAGU</td>
+            <td class="num">{{ rekap.total_pagu|rupiah }}</td>
+            <td class="num">
+              {{ rekap.total_realisasi|rupiah }}
+              {% if bulan %}<div class="tiny muted">s.d. {{ rekap.nama_bulan }}: {{ rekap.total_realisasi_ytd|rupiah }}</div>{% endif %}
+            </td>
+            <td class="num {% if rekap.total_sisa < 0 %}text-danger{% endif %}">
+              {% if rekap.total_sisa < 0 %}({{ rekap.total_sisa|rupiah }}){% else %}{{ rekap.total_sisa|rupiah }}{% endif %}
+            </td>
+            <td colspan="2">{{ rekap.persen_total|persen }}% terserap</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if rekap.jumlah_tanpa_kelompok %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Belanja belum terpetakan ({{ rekap.jumlah_tanpa_kelompok }})</div>
+      <div class="sub">
+        Total Rp {{ rekap.total_tanpa_kelompok|rupiah }} belum masuk 7 Pagu Anggaran. Atur pemetaan kode rekeningnya agar masuk kategori yang benar.
+      </div>
+    </div>
+    <a class="btn btn-sm" href="{% url 'bridge:mapping_list' %}">Mapping Rekening →</a>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr><th>Tanggal</th><th>Kode Rekening</th><th>Uraian</th><th class="num">Nilai (Rp)</th></tr>
+        </thead>
+        <tbody>
+          {% for t in rekap.tanpa_kelompok %}
+            <tr>
+              <td class="nowrap">{{ t.tanggal|date:"d/m/Y" }}</td>
+              <td class="mono nowrap">{{ t.kode_rekening|default:"—" }}</td>
+              <td>{{ t.uraian|default:"—" }}</td>
+              <td class="num">{{ t.saldo|rupiah }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card" id="rincian-belanja">
+  <div class="card-head">
+    <div>
+      <div class="title">
+        Rincian Belanja Terealisasi{% if bulan %} — {{ rekap.nama_bulan }} {{ tahun }}{% else %} — Tahun {{ tahun }}{% endif %}
+      </div>
+      <div class="sub">
+        Dikelompokkan menurut 7 Pagu Anggaran. Kode rekening dan nama rekening ditampilkan untuk memastikan kategori sudah benar.
+      </div>
+    </div>
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm" data-rekap-toggle="open">Buka semua</button>
+      <button type="button" class="btn btn-sm" data-rekap-toggle="close">Tutup semua</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="rekap-details">
+      {% for b in rekap.baris %}
+        <details class="rekap-cat" id="rincian-{{ b.kelompok.kode }}" {% if bulan and b.realisasi > 0 %}open{% endif %}>
+          <summary>
+            <span class="rekap-cat-name">
+              <span class="rekap-num">{{ forloop.counter }}</span>
+              <span>
+                <strong>{{ b.kelompok.nama }}</strong>
+                <span class="tiny muted d-block">kode {{ b.kelompok.kode_rentang }}</span>
+              </span>
+            </span>
+            <span class="rekap-cat-meta">
+              {% if b.jumlah_item %}
+                <span class="badge badge-ok">{{ b.jumlah_item }} item</span>
+              {% else %}
+                <span class="badge badge-muted">Belum ada realisasi</span>
+              {% endif %}
+              <strong class="rekap-cat-amount">Rp {{ b.realisasi|rupiah }}</strong>
+            </span>
+          </summary>
+          <div class="rekap-cat-body">
+            {% if b.rincian %}
+              <div class="table-wrap">
+                <table class="table compact">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>No. Bukti / BKU</th>
+                      <th>Kode Rekening</th>
+                      <th>Uraian &amp; Nama Rekening</th>
+                      <th>Metode / Sumber</th>
+                      <th class="num">Nilai (Rp)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for t in b.rincian %}
+                      <tr>
+                        <td class="nowrap">
+                          {{ t.tanggal|date:"d/m/Y" }}
+                          {% if t.tanggal_kegiatan and t.tanggal_kegiatan != t.tanggal %}
+                            <div class="tiny"><span class="badge badge-muted" title="Tanggal kegiatan/transaksi nyata">Kegiatan {{ t.tanggal_kegiatan|date:"d/m/Y" }}</span></div>
+                          {% endif %}
+                        </td>
+                        <td class="nowrap">
+                          <strong>{{ t.no_bukti|default:"—" }}</strong>
+                          <div class="tiny">
+                            <span class="badge {% if t.kode_bku == 'BPU' %}badge-warn{% else %}badge-info{% endif %}">{{ t.kode_bku }}</span>
+                          </div>
+                        </td>
+                        <td class="mono nowrap" style="font-size:11.5px">{{ t.kode_rekening|default:"—" }}</td>
+                        <td style="min-width:220px">
+                          {{ t.uraian|default:"—" }}
+                          {% if t.rapbs_periode %}
+                            <div class="tiny muted">RAPBS: {{ t.rapbs_periode.nama_rekening|default:t.uraian_rapbs }}</div>
+                            {% if t.rapbs_periode.uraian and t.rapbs_periode.uraian != t.rapbs_periode.nama_rekening %}
+                              <div class="tiny muted">Rincian: {{ t.rapbs_periode.uraian }}</div>
+                            {% endif %}
+                            <div class="tiny"><span class="badge badge-primary">RAPBS {{ t.rapbs_periode.nama_bulan }}</span></div>
+                          {% elif t.uraian_rapbs %}
+                            <div class="tiny muted">RAPBS: {{ t.uraian_rapbs }}</div>
+                          {% endif %}
+                        </td>
+                        <td class="small nowrap">
+                          {{ t.get_metode_pembayaran_display|default:"—" }}
+                          <div class="tiny muted">{{ t.sumber_dana.nama|default:"—" }}</div>
+                        </td>
+                        <td class="num">{{ t.saldo|rupiah }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="5">Subtotal {{ b.kelompok.nama }}</td>
+                      <td class="num">{{ b.realisasi|rupiah }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            {% else %}
+              <div class="rekap-empty">
+                Belum ada belanja terealisasi pada kelompok ini{% if bulan %} di {{ rekap.nama_bulan }} {{ tahun }}{% else %} tahun {{ tahun }}{% endif %}.
+              </div>
+            {% endif %}
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if rekap_bulanan %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Rekap Bulanan BKU {{ tahun }}</div>
+      <div class="sub">Pilih bulan untuk melihat realisasi 7 Pagu Anggaran pada bulan tersebut. Pagu bulanan = RAPBS bulan berjalan.</div>
+    </div>
+    <a class="btn btn-sm {% if not bulan %}btn-primary{% endif %}" href="?{{ querystring_tanpa_bulan }}">Setahun Penuh</a>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr><th>Bulan</th><th>Status</th><th class="num">Pagu Anggaran Bulan (Rp)</th><th class="num">Realisasi (Rp)</th><th class="num">Sisa / (Lebih) (Rp)</th></tr>
+        </thead>
+        <tbody>
+          {% for r in rekap_bulanan.baris %}
+            <tr>
+              <td>
+                <a class="rekap-link" href="?{{ querystring_tanpa_bulan }}{% if querystring_tanpa_bulan %}&amp;{% endif %}bulan={{ r.bulan }}">{{ r.nama }}</a>
+                {% if r.bulan == bulan %}<span class="badge badge-primary">dipilih</span>{% endif %}
+              </td>
+              <td><span class="badge {% if r.status == 'BUKA' %}badge-ok{% elif r.status == 'TUTUP' %}badge-muted{% else %}badge-warn{% endif %}">{{ r.status_label }}</span></td>
+              <td class="num">{{ r.pagu|rupiah }}</td>
+              <td class="num">{{ r.total|rupiah }}</td>
+              <td class="num">{% if r.sisa < 0 %}<span class="badge badge-danger">({{ r.sisa|rupiah }})</span>{% else %}{{ r.sisa|rupiah }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colspan="2">Total</th>
+            <th class="num">{{ rekap_bulanan.total_pagu|rupiah }}</th>
+            <th class="num">{{ rekap_bulanan.total_realisasi|rupiah }}</th>
+            <th class="num">{% if rekap_bulanan.total_sisa < 0 %}({{ rekap_bulanan.total_sisa|rupiah }}){% else %}{{ rekap_bulanan.total_sisa|rupiah }}{% endif %}</th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  function bukaDariHash() {
+    var id = (location.hash || "").replace(/^#/, "");
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (el && el.tagName === "DETAILS") { el.open = true; }
+  }
+  window.addEventListener("hashchange", bukaDariHash);
+  bukaDariHash();
+  document.querySelectorAll("[data-rekap-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var buka = btn.getAttribute("data-rekap-toggle") === "open";
+      document.querySelectorAll("#rincian-belanja details.rekap-cat").forEach(function (el) {
+        el.open = buka;
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

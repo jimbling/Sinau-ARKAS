@@ -1,0 +1,78 @@
+{% load bridge_extras %}
+<dialog id="modal-terima" class="modal modal-lg" {% if modal_terima_open %}data-auto-open="1"{% endif %}>
+  <div class="modal-card">
+    <form method="post" action="{% url 'bridge:bku_tambah' tahun bulan_terima.bulan 'terima' %}?sumber={{ sumber_id }}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="modal" value="1">
+      <input type="hidden" name="sumber" value="{{ sumber_id }}">
+      <div class="modal-head">
+        <div>
+          <div class="title">Terima Dana dari Pusat</div>
+          <div class="sub">{{ sumber.nama }} · {{ bulan_terima.nama_bulan }} {{ tahun }} · non tunai (Bank / Non Tunai)</div>
+        </div>
+        <button class="modal-x" type="button" data-close-dialog aria-label="Tutup">×</button>
+      </div>
+      <div class="modal-body">
+        {% if form_terima.non_field_errors %}<div class="form-errors">{{ form_terima.non_field_errors }}</div>{% endif %}
+        <div class="form-grid">
+          <div class="field">
+            <label for="{{ form_terima.tanggal.id_for_label }}">{{ form_terima.tanggal.label }}</label>
+            {{ form_terima.tanggal }}
+            {% if form_terima.tanggal.help_text %}<span class="helptext">{{ form_terima.tanggal.help_text }}</span>{% endif %}
+            {{ form_terima.tanggal.errors }}
+          </div>
+          <div class="field">
+            <label for="{{ form_terima.tanggal_transfer.id_for_label }}">{{ form_terima.tanggal_transfer.label }}</label>
+            {{ form_terima.tanggal_transfer }}
+            {% if form_terima.tanggal_transfer.help_text %}<span class="helptext">{{ form_terima.tanggal_transfer.help_text }}</span>{% endif %}
+            {{ form_terima.tanggal_transfer.errors }}
+          </div>
+          <div class="field full">
+            <label>{{ form_terima.tahap.label }}</label>
+            <div class="stage-pick">
+              {% for t in tahapan_penerimaan %}
+                <label class="stage-pick-card {% if t.ada %}recorded{% endif %}">
+                  <input type="radio" name="tahap" value="{{ t.tahap }}"
+                         {% if form_terima.tahap.value|stringformat:"s" == t.tahap %}checked{% endif %}
+                         {% if t.ada %}disabled{% else %}required{% endif %}>
+                  <span class="spc-body">
+                    <span class="spc-title">{{ t.label }}</span>
+                    <span class="spc-note">{% if t.ada %}Sudah dicatat{% if t.trx %} · Rp {{ t.trx.saldo|rupiah }}{% endif %}{% else %}Belum dicatat{% endif %}</span>
+                  </span>
+                  <span class="spc-badge">{% if t.ada %}✓{% else %}+{% endif %}</span>
+                </label>
+              {% endfor %}
+            </div>
+            {{ form_terima.tahap.errors }}
+          </div>
+          <div class="field full">
+            <label for="{{ form_terima.saldo.id_for_label }}">{{ form_terima.saldo.label }}</label>
+            {{ form_terima.saldo }}
+            {% if form_terima.saldo.help_text %}<span class="helptext">{{ form_terima.saldo.help_text }}</span>{% endif %}
+            {{ form_terima.saldo.errors }}
+          </div>
+        </div>
+        <details class="form-optional" {% if form_terima.no_bukti.value or form_terima.keterangan.value or form_terima.no_bukti.errors or form_terima.keterangan.errors %}open{% endif %}>
+          <summary>Detail opsional (No. bukti / keterangan)</summary>
+          <div class="form-grid mt-8">
+            <div class="field">
+              <label for="{{ form_terima.no_bukti.id_for_label }}">{{ form_terima.no_bukti.label }}</label>
+              {{ form_terima.no_bukti }}
+              {{ form_terima.no_bukti.errors }}
+            </div>
+            <div class="field full">
+              <label for="{{ form_terima.keterangan.id_for_label }}">{{ form_terima.keterangan.label }}</label>
+              {{ form_terima.keterangan }}
+              {{ form_terima.keterangan.errors }}
+            </div>
+          </div>
+        </details>
+        <div class="modal-hint">Tidak memakai RAPBS/pagu dan tidak masuk BEND26. Penerimaan dicatat di pos Bank / Non Tunai.</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close-dialog>Batal</button>
+        <button class="btn btn-primary" type="submit">Simpan Terima Dana</button>
+      </div>
+    </form>
+  </div>
+</dialog>

@@ -1,0 +1,67 @@
+{% extends "bridge/base.html" %}
+{% block title %}Pengaturan{% endblock %}
+{% block content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div class="title">Identitas Sekolah &amp; Pengaturan Cetak BEND26</div></div>
+    <div class="card-body">
+      <div class="note mb-16">
+        Nama sekolah, NPSN, alamat, wilayah, dan pejabat diambil otomatis dari ARKAS saat sync.
+        Kolom di bawah ini boleh disesuaikan dan <strong>tidak ditimpa</strong> oleh sinkronisasi.
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for f in form %}
+          <div class="field">
+            <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+            {{ f.errors }}
+          </div>
+        {% endfor %}
+        {% if boleh_ubah %}
+          <button class="btn btn-primary" type="submit">Simpan Pengaturan</button>
+        {% else %}
+          <div class="note">Hanya Admin/Bendahara yang dapat mengubah pengaturan.</div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Pejabat Penanggung Jawab per Tahun (dari ARKAS)</div></div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table compact">
+          <thead><tr><th>Tahun</th><th>Kepala Sekolah</th><th>NIP</th><th>Bendahara</th><th>NIP</th></tr></thead>
+          <tbody>
+            {% for p in penjab %}
+              <tr>
+                <td><strong>{{ p.tahun }}</strong></td>
+                <td>{{ p.nama_kepsek|default:"—" }}</td>
+                <td class="mono tiny">{{ p.nip_kepsek|default:"—" }}</td>
+                <td>{{ p.nama_bendahara|default:"—" }}</td>
+                <td class="mono tiny">{{ p.nip_bendahara|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="empty">Belum ada data penjab. Lakukan sinkronisasi ARKAS.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-body">
+        <h3 class="mb-8">Identitas tersimpan</h3>
+        <dl class="kv">
+          <dt>Nama</dt><dd>{{ profil.nama|default:"—" }}</dd>
+          <dt>NPSN</dt><dd>{{ profil.npsn|default:"—" }}</dd>
+          <dt>Alamat</dt><dd>{{ profil.alamat|default:"—" }}</dd>
+          <dt>Kecamatan</dt><dd>{{ profil.kecamatan|default:"—" }}</dd>
+          <dt>Kabupaten</dt><dd>{{ profil.kabupaten|default:"—" }}</dd>
+          <dt>Provinsi</dt><dd>{{ profil.provinsi|default:"—" }}</dd>
+          <dt>Jumlah siswa</dt><dd>{{ profil.jumlah_siswa }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

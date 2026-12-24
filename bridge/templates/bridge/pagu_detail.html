@@ -1,0 +1,135 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Detail Versi Anggaran{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:pagu_list' %}?tahun={{ versi.tahun }}">← Daftar Versi</a>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">{{ versi.tahun }} · {{ versi.nama_sumber_dana }}</div>
+      <div class="sub">ID ARKAS: <span class="mono">{{ versi.arkas_id }}</span></div>
+    </div>
+    <div class="row">
+      <span class="badge {% if versi.jenis_versi == 'AWAL' %}badge-info{% elif versi.jenis_versi == 'PERUBAHAN' %}badge-purple{% else %}badge-warn{% endif %}">{{ versi.label_versi }}</span>
+      <span class="badge {{ status_kelas }}">{{ status_label }}</span>
+      {% if versi.is_approve %}<span class="badge badge-ok">Disahkan</span>{% else %}<span class="badge badge-warn">Belum disahkan</span>{% endif %}
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="grid cols-2">
+      <dl class="kv">
+        <dt>Penanda revisi</dt><dd><code>is_revisi = {{ versi.is_revisi }}</code> → {{ versi.label_versi }}</dd>
+        <dt>Versi induk</dt><dd>{% if versi.induk %}<a href="{% url 'bridge:pagu_detail' versi.induk.pk %}">{{ versi.induk.label_versi }} (rev {{ versi.induk.is_revisi }})</a>{% else %}— (versi awal){% endif %}</dd>
+        <dt>Tanggal pengesahan</dt><dd>{{ versi.tanggal_pengesahan|date:"d M Y H:i"|default:"—" }}</dd>
+        <dt>Total pagu</dt><dd><strong>Rp {{ versi.total_pagu|rupiah }}</strong></dd>
+      </dl>
+      <dl class="kv">
+        <dt>Terakhir diubah ARKAS</dt><dd>{{ versi.arkas_last_update|date:"d M Y H:i"|default:"—" }}</dd>
+        <dt>Dibuat di ARKAS</dt><dd>{{ versi.arkas_create_date|date:"d M Y H:i"|default:"—" }}</dd>
+        <dt>Alasan penolakan</dt><dd>{{ versi.alasan_penolakan|default:"—" }}</dd>
+        <dt>Sidik jari data</dt><dd class="mono tiny" style="word-break:break-all">{{ versi.fingerprint }}</dd>
+      </dl>
+    </div>
+    {% if anomali %}
+      {% for a in anomali %}
+        <div class="note {% if a.diakui %}note-ok{% else %}note-warn{% endif %} mt-12">
+          <strong>Anomali ({{ a.get_jenis_display }}){% if a.diakui %} — sudah diketahui{% endif %}:</strong> {{ a.deskripsi }}
+          {% if a.detail.delta %}
+            <div class="table-wrap mt-8">
+              <table class="table compact" style="max-width:560px">
+                <thead><tr><th>Kelompok</th><th class="num">Perubahan pagu vs versi induk</th></tr></thead>
+                <tbody>
+                  {% for k, v in a.detail.delta.items %}
+                    <tr><td>{{ k }}</td><td class="num {% if v < 0 %}badge-danger{% else %}badge-ok{% endif %}">{% if v > 0 %}+{% endif %}{{ v|rupiah }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+{% if perbandingan %}
+  {% include "bridge/_perbandingan_versi.html" with p=perbandingan %}
+{% elif versi.tahun >= 2027 %}
+  <div class="note mt-12">
+    Versi {{ versi.label_versi }} belum memiliki versi induk di arkas-bridge, sehingga perbandingan item belum tersedia.
+    Perbandingan muncul pada versi PERGESERAN / PERUBAHAN berikutnya.
+  </div>
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div class="title">Pagu per Kelompok Belanja</div><div class="sub">Dihitung dari item RAPBS versi ini (hanya <code>soft_delete=0</code>).</div></div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>#</th><th>Kelompok</th><th class="num">Pagu</th></tr></thead>
+          <tbody>
+            {% for b in baris_pagu %}
+              <tr><td class="muted">{{ forloop.counter }}</td><td><strong>{{ b.kelompok.nama }}</strong></td><td class="num">{{ b.pagu|rupiah }}</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot><tr><td colspan="2">TOTAL</td><td class="num">{{ versi.total_pagu|rupiah }}</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Riwayat Versi — {{ versi.tahun }} {{ versi.nama_sumber_dana }}</div></div>
+    <div class="card-body">
+      <ul class="list-plain">
+        {% for k in kerabat %}
+          <li>
+            <div class="row between">
+              <div>
+                <a href="{% url 'bridge:pagu_detail' k.pk %}"><strong>{{ k.label_versi }}</strong></a>
+                <span class="muted small">· rev {{ k.is_revisi }} · Rp {{ k.total_pagu|rupiah }}</span>
+                {% if k.pk == versi.pk %}<span class="badge badge-primary">sedang dibuka</span>{% endif %}
+              </div>
+              <div class="row">
+                {% if k.is_terkini %}<span class="badge badge-primary">Aktif</span>{% else %}<span class="badge badge-muted">Riwayat (nonaktif)</span>{% endif %}
+                {% if k.is_approve %}<span class="badge badge-ok">Disahkan</span>{% else %}<span class="badge badge-warn">Belum disahkan</span>{% endif %}
+                {% if k.anomali_lintas_kelompok %}<span class="badge badge-danger">Anomali</span>{% endif %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><div class="title">Item RAPBS ({{ rapbs_rows|length }} item)</div></div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Kode Rekening</th><th>Uraian</th><th class="num">Volume</th><th>Satuan</th><th class="num">Harga Satuan</th><th class="num">Jumlah</th><th>Kelompok</th><th>Program / Sub Program / Sub Kegiatan</th></tr></thead>
+        <tbody>
+          {% for r in rapbs_rows %}
+            <tr>
+              <td class="mono nowrap">{{ r.item.kode_rekening }}</td>
+              <td>{{ r.item.uraian }}</td>
+              <td class="num">{{ r.item.volume|default:"—" }}</td>
+              <td>{{ r.item.satuan }}</td>
+              <td class="num">{{ r.item.harga_satuan|rupiah }}</td>
+              <td class="num">{{ r.item.jumlah|rupiah }}</td>
+              <td class="nowrap">{% if r.kelompok == "Tidak terpetakan" %}<span class="badge badge-danger">{{ r.kelompok }}</span>{% else %}{{ r.kelompok }}{% endif %}</td>
+              <td class="small muted">{{ r.item.program }}{% if r.item.sub_program %} › {{ r.item.sub_program }}{% endif %}{% if r.item.sub_kegiatan %} › {{ r.item.sub_kegiatan }}{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="empty">Tidak ada item RAPBS pada versi ini.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

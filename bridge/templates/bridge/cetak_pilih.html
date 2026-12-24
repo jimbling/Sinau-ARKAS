@@ -1,0 +1,128 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Cetak BEND26{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-tahun">Tahun</label>
+        <select name="tahun" id="f-tahun" class="input">
+          {% for th in tahun_tersedia %}<option value="{{ th }}" {% if th == tahun %}selected{% endif %}>{{ th }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-sumber">Sumber dana</label>
+        <select name="sumber" id="f-sumber" class="input">
+          <option value="">Semua</option>
+          {% for s in sumber_tersedia %}<option value="{{ s.id }}" {% if s.id == sumber_id %}selected{% endif %}>{{ s.nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-bulan">Bulan</label>
+        <select name="bulan" id="f-bulan" class="input">
+          <option value="">Semua</option>
+          {% for b in bulan_list %}<option value="{{ b }}" {% if b == bulan %}selected{% endif %}>{{ b }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-kel">Kelompok</label>
+        <select name="kelompok" id="f-kel" class="input">
+          <option value="">Semua</option>
+          {% for k in kelompok_list %}<option value="{{ k.kode }}" {% if k.kode == kelompok_kode %}selected{% endif %}>{{ k.nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-metode">Kriteria pembayaran</label>
+        <select name="metode" id="f-metode" class="input">
+          <option value="">Semua</option>
+          {% for kode, nama in metode_list %}<option value="{{ kode }}" {% if kode == metode %}selected{% endif %}>{{ nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="f-q">Cari</label>
+        <input class="input" type="search" name="q" id="f-q" value="{{ q }}" placeholder="no. bukti / uraian / kode rekening">
+      </div>
+      <button class="btn btn-primary" type="submit">Terapkan</button>
+    </form>
+  </div>
+</div>
+
+<div class="note mb-16">
+  <strong>Format BEND26:</strong> kertas F4 portrait (215,9 × 355,6 mm), <strong>2 transaksi per halaman</strong> (setiap transaksi satu slip “Bend 26 a”).
+  Data BEND26 <strong>hanya diambil dari BKU yang sudah di entri</strong> (tidak ada entri manual BEND26 terpisah).
+  Hanya transaksi <strong>BPU</strong> yang sudah terpetakan ke kelompok belanja yang dapat dicetak.
+  Kriteria pembayaran (<strong>Tunai</strong> / <strong>SIPLah</strong> / <strong>Ekstrakurikuler</strong>) tercatat pada setiap BKU:
+  <strong>Tunai</strong> mencetak lampiran <em>(Nota Terlampir)</em>, <strong>SIPLah</strong> mencetak <em>(Surat Pesanan Terlampir)</em>,
+  dan <strong>Ekstrakurikuler</strong> mencetak <em>(Daftar Penerimaan Terlampir)</em>.
+  Tanggal bawah BEND26 memakai <strong>tanggal pencatatan BKU</strong>; tanggal pada uraian memakai <strong>tanggal kegiatan/transaksi nyata</strong> bila diisi.
+  Teks “Yaitu untuk pembayaran …” dibuat otomatis dari uraian BKU dan dapat disunting per transaksi.
+</div>
+
+<form method="get" action="{% url 'bridge:cetak_preview' %}" id="form-cetak">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Pilih Transaksi — {{ daftar|length }} BPU{% if tahun %} tahun {{ tahun }}{% endif %}</div>
+        <div class="sub">Centang transaksi lalu klik Pratinjau &amp; Cetak. Urutan cetak mengikuti tanggal dan nomor bukti.</div>
+      </div>
+      <div class="row">
+        <label class="row small" style="gap:6px;cursor:pointer"><input type="checkbox" id="pilih-semua"> Pilih semua</label>
+        <span class="badge badge-primary" id="jumlah-dipilih">0 dipilih</span>
+        <button class="btn btn-primary" type="submit">▣ Pratinjau &amp; Cetak</button>
+      </div>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th style="width:34px"></th><th>Tanggal</th><th>No. Bukti</th><th>Kriteria</th><th>Kode Rekening</th><th>Uraian BKU</th><th>Kelompok</th><th class="num">Nilai (Rp)</th><th>Teks BEND26</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for t in daftar %}
+              <tr>
+                <td><input type="checkbox" name="ids" value="{{ t.pk }}" class="pilih-trx"></td>
+                <td class="nowrap">{{ t.tanggal|date:"d/m/Y" }}</td>
+                <td class="nowrap"><strong>{{ t.no_bukti|default:"—" }}</strong></td>
+                <td class="nowrap"><span class="badge {% if t.metode_pembayaran == 'SIPLAH' %}badge-info{% elif t.metode_pembayaran == 'EKSTRAKURIKULER' %}badge-warn{% else %}badge-muted{% endif %}">{{ t.get_metode_pembayaran_display }}</span></td>
+                <td class="mono nowrap">{{ t.kode_rekening }}</td>
+                <td style="min-width:220px">{{ t.uraian|default:"—" }}</td>
+                <td class="nowrap"><span class="badge badge-primary">{{ t.kelompok.nama }}</span></td>
+                <td class="num">{{ t.saldo|rupiah }}</td>
+                <td class="small">{% if t.siap_cetak %}<span class="badge badge-info">disunting</span>{% else %}<span class="badge badge-muted">otomatis</span>{% endif %}</td>
+                <td class="nowrap">
+                  {% if boleh_ubah %}<a class="btn btn-xs" href="{% url 'bridge:transaksi_ubah' t.pk %}?next={{ request.get_full_path|urlencode }}">Ubah teks</a>{% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="10" class="empty">Tidak ada transaksi BPU terpetakan untuk filter ini.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var semua = document.getElementById('pilih-semua');
+  var kotak = Array.prototype.slice.call(document.querySelectorAll('.pilih-trx'));
+  var label = document.getElementById('jumlah-dipilih');
+  function perbarui() {
+    var n = kotak.filter(function (k) { return k.checked; }).length;
+    label.textContent = n + ' dipilih';
+    if (semua) semua.checked = kotak.length > 0 && n === kotak.length;
+  }
+  if (semua) semua.addEventListener('change', function () { kotak.forEach(function (k) { k.checked = semua.checked; }); perbarui(); });
+  kotak.forEach(function (k) { k.addEventListener('change', perbarui); });
+  document.getElementById('form-cetak').addEventListener('submit', function (e) {
+    var n = kotak.filter(function (k) { return k.checked; }).length;
+    if (n === 0) { e.preventDefault(); alert('Pilih minimal satu transaksi untuk dicetak.'); }
+    else if (n > 120) { e.preventDefault(); alert('Maksimal 120 transaksi per sekali cetak.'); }
+  });
+  perbarui();
+})();
+</script>
+{% endblock %}

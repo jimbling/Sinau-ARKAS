@@ -1,0 +1,242 @@
+# ARKAS Bridge
+
+Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca **read-only**) ke database **PostgreSQL** milik sendiri (`arkas_bridge`):
+
+- **Sync ARKAS** lewat tombol: menyalin snapshot `arkas.db` (+ `-wal`/`-shm`) ke folder sementara, membaca salinannya, lalu membandingkan dengan data lokal. Bila sama → tidak ada perubahan; bila berubah → tampilkan ringkasan dan minta konfirmasi sebelum mengaktifkan versi anggaran baru.
+- **7 kelompok belanja**: PAKAI HABIS, JASA, PERALATAN & MESIN, ASET TETAP LAINNYA, HONORARIUM, PEMELIHARAAN, PERJALANAN DINAS (pemetaan otomatis mengikuti aturan resmi ARKAS + bisa override manual per kode rekening).
+- **Hard-block pagu**: realisasi kelompok yang melebihi pagu **memblokir simpan** transaksi lokal/edit dan perubahan mapping (transaksi DB + row lock `SELECT ... FOR UPDATE`).
+- **Versi anggaran** AWAL / PERGESERAN / PERUBAHAN dibaca dari ARKAS. Untuk tahun 2027+: versi terbaru yang **sudah disahkan** diutamakan; bila belum ada yang disahkan (masa review/uji coba), versi terbaru tetap dipakai dan ditandai belum disahkan. Versi lama otomatis nonaktif menjadi riwayat. Pergeseran lintas kelompok di sumber ditandai sebagai **anomali** (data tetap diimpor apa adanya).
+- **Rekap pagu vs realisasi** per tahun, sumber dana, dan kelompok.
+- **Cetak BEND26** (F4 portrait, 2 slip transaksi per halaman) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
+
+> **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
+
+---
+
+## 1. Prasyarat (Windows native)
+
+- Python 3.13
+- PostgreSQL 17 (service berjalan di `127.0.0.1:5432`), database `arkas_bridge` dan role `arkas_bridge` sudah dibuat
+- Microsoft Edge (untuk pembuatan PDF BEND26; atau Chrome dengan mengubah `BEND26_BROWSER_CHANNEL`)
+
+## 2. Instalasi
+
+Dari folder proyek `C:\arkas-bridge`:
+
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Bila Playwright belum punya driver browser: aplikasi memakai Edge yang sudah terpasang (`BEND26_BROWSER_CHANNEL=msedge`), jadi tidak perlu mengunduh Chromium.
+
+## 3. Konfigurasi `.env`
+
+File `.env` sudah berisi kredensial. Jangan pernah menampilkan, menyalin, atau meng-commit file ini.
+
+| Kunci | Keterangan |
+|---|---|
+| `DJANGO_SECRET_KEY` | string acak panjang, wajib diganti dari contoh |
+| `DJANGO_DEBUG` | `0` untuk pemakaian normal |
+| `DJANGO_ALLOWED_HOSTS` | host yang diizinkan, pisahkan koma (mis. `127.0.0.1,localhost,arkas-bridge.local`) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | koneksi PostgreSQL lokal `arkas_bridge` |
+| `ARKAS_DB_DIR` | opsional; kosong = `%APPDATA%\Arkas` |
+| `ARKAS_DB_KEY` | kunci dekripsi DB ARKAS (statis) |
+| `BEND26_BROWSER_CHANNEL` | `msedge` / `chrome` / kosong (otomatis) |
+
+Contoh lengkap ada di `.env.example`.
+
+## 4. Menjalankan aplikasi
+
+Cara termudah: klik dua kali **`jalankan.bat`** (migrasi + collectstatic + Waitress di `http://127.0.0.1:8000`).
+
+Atau manual:
+
+```powershell
+.venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py collectstatic --noinput
+.venv\Scripts\waitress-serve.exe --listen=127.0.0.1:8000 config.wsgi:application
+```
+
+Agar bisa diakses komputer lain di LAN, ganti `--listen=127.0.0.1:8000` menjadi `--listen=0.0.0.0:8000`, tambahkan IP/hostname server ke `DJANGO_ALLOWED_HOSTS`, dan pastikan firewall Windows mengizinkan port 8000 (hanya untuk jaringan sekolah). Aplikasi tidak memakai HTTPS bawaan; untuk akses jarak jauh gunakan reverse proxy HTTPS (mis. Caddy/IIS) dan isi `DJANGO_CSRF_TRUSTED_ORIGINS`.
+
+## 5. Akun & hak akses (RBAC)
+
+Semua halaman wajib login (`/masuk/`, keluar via tombol di pojok kanan atas).
+
+| Peran | Hak |
+|---|---|
+| **Admin** (`admin`, superuser) | Semua hak + Django admin (`/admin/`) |
+| **Bendahara** (`bendahara`) | Sync ARKAS, ubah/hapus mapping, simpan/ubah/hapus transaksi lokal, tandai anomali, pengaturan, cetak |
+| **Pimpinan** (`pimpinan`) | Hanya melihat dashboard, pagu, transaksi, mapping, anomali, cetak, audit |
+
+Buat pengguna:
+
+```powershell
+.venv\Scripts\python.exe manage.py buat_pengguna --username bendahara --nama "Rekha Dwi Kusuma W" --peran bendahara
+.venv\Scripts\python.exe manage.py buat_pengguna --username pimpinan --nama "Kepala Sekolah" --peran pimpinan
+.venv\Scripts\python.exe manage.py buat_pengguna --username admin --nama "Administrator" --peran admin
+```
+
+Kata sandi diminta secara interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada.
+
+## 5a. Tampilan, mode gelap, dan navigasi
+- Seluruh halaman mendukung **light mode dan dark mode** secara penuh; pilihan tersimpan di `localStorage` browser. Tema awal mengikuti preferensi sistem, dan dapat diubah lewat sakelar **Mode Gelap** di bagian bawah sidebar atau di halaman masuk.
+- Sidebar mengikuti acuan desain `acuan/dashboard.png`: kartu profil pengguna, ikon navigasi, item aktif dengan aksen warna utama, sakelar mode gelap, tombol keluar, serta tombol **perkecil/perbesar sidebar** menjadi rail ikon.
+- Di layar mobile sidebar menjadi **drawer** dengan tombol menu, backdrop, tutup lewat overlay/tombol X/Escape.
+- Scroll dibuat modern: progress baca di bagian atas halaman, topbar sticky dengan efek blur, scrollbar tipis mengikuti tema, dan tombol kembali ke atas setelah menggulir. Preferensi `prefers-reduced-motion` dihormati (tanpa scroll halus/animasi).
+- Ikon navigasi dan aksi memakai SVG inline lokal (tanpa CDN) sehingga aplikasi tetap siap offline. Komposisi warna tetap memakai palet arkas-bridge: hijau utama, aksen sukses/peringatan/bahaya/informasi, serta versi ungu untuk perubahan anggaran.
+- Cetak BEND26 dan Cetak BKU tetap memakai lembar putih formal; tema gelap tidak mengubah isi cetak.
+
+## 6. Sinkronisasi ARKAS
+
+**Lewat web** (peran Admin/Bendahara): buka menu **Sinkronisasi ARKAS** → klik **Mulai Sync**. Bila ada perubahan, aplikasi menampilkan daftar versi anggaran baru/berubah, transaksi baru/berubah/dihapus, dan anomali; klik **Konfirmasi & Terapkan** untuk mengaktifkan. Bila ARKAS belum ditutup/sedang menulis, penyalinan snapshot tetap aman (memakai WAL/SHM); sebaiknya tutup ARKAS atau tunggu proses simpan selesai agar snapshot konsisten.
+
+**Lewat CLI**:
+
+```powershell
+.venv\Scripts\python.exe manage.py sync_arkas             # deteksi perubahan saja
+.venv\Scripts\python.exe manage.py sync_arkas --terapkan  # deteksi lalu terapkan
+.venv\Scripts\python.exe manage.py sync_arkas --json      # ringkasan JSON
+```
+
+Catatan penting:
+
+- Hanya baris `soft_delete=0` yang diimpor. Transaksi ARKAS yang diambil adalah BKU `BNU`/`BPU` root dengan saldo > 0.
+- Impor sync bersifat **mirror apa adanya** (tidak terkena hard-block) karena ARKAS adalah sumber kebenaran; pergeseran lintas kelompok diimpor dan ditandai **anomali** (menu **Anomali Impor**).
+- Transaksi lokal (menu **Penatausahaan** `/bku/`) dan override mapping **terkena hard-block pagu**: bila realisasi kelompok akan melebihi pagu, penyimpanan ditolak.
+- Pagu pembanding hard-block = pagu versi aktif per tahun + sumber dana + kelompok; realisasi dihitung lintas semua versi anggaran.
+- Rincian RAPBS bulanan ARKAS (`rapbs_periode`, `id_periode` 81..92 = Januari..Desember) ikut diimpor dan disinkronkan tanpa menghapus ID yang masih sama, termasuk nama rekening ARKAS (`ref_rekening.rekening`) sebagai label induk. Baris `rapbs_periode` yang masih direferensikan transaksi tidak dihapus saat sync.
+- Pada ringkasan sebelum konfirmasi, versi baru 2027+ ditampilkan perbandingannya dengan versi induk: selisih pagu 7 kelompok, perubahan nominal per bulan + kode rekening, detail item berubah/baru/dihapus, dampak ke realisasi berjalan, serta peringatan bila pagu baru lebih kecil dari realisasi atau transaksi belum menemukan padanan RAPBS.
+
+## 6a. Alur BKU bulanan (mulai tahun anggaran 2027)
+
+- Setiap tahun anggaran ≥ 2027 memiliki periode BKU per bulan: **BELUM → BUKA → TUTUP**. Hanya satu bulan yang berstatus **BUKA** dalam setahun; Januari dimulai **BUKA**.
+- **Tambah BKU** hanya bisa pada bulan aktif, dengan tanggal di bulan tersebut. Bulan berikutnya baru terbuka setelah klik **Tutup Buku** di bulan aktif.
+- **Edit/hapus BKU pada bulan yang sudah TUTUP** otomatis membuka kembali bulan tersebut dan menonaktifkan bulan lain yang sedang aktif (status menjadi **TUTUP**); melihat/mengubah bulan itu lewat tombol **Buka** juga tersedia dengan aturan yang sama.
+- BKU belanja (**BPU**) wajib memilih **anggaran induk** dari **bulan transaksi atau bulan sebelumnya**. Pilihan di form dikelompokkan per **(bulan, kode rekening)** memakai nama rekening ARKAS; detail barang (mis. Kertas HVS, Pembersih) tidak ditampilkan terpisah dan jumlahnya digabung sehingga total tiap bulan tetap sama. Kode rekening harus sudah terpetakan ke salah satu 7 kelompok pagu (override mapping didahulukan dari aturan otomatis); badge kelompok pagu ditampilkan di form dan daftar BKU. Kode rekening yang belum terpetakan ditolak.
+- **Pengendalian anggaran induk**: realisasi BPU dihitung per **(bulan, kode rekening)** anggaran induk. Pilihan yang anggarannya sudah habis (sisa ≤ 0) **tidak ditampilkan lagi** di form Tambah BKU; sisa anggaran induk ditampilkan pada label pilihan, nilai otomatis diisi sebesar sisa, dan simpan ditolak bila melebihi sisa (termasuk saat edit, transaksi yang sedang diedit dikecualikan dari hitungan terpakai).
+- Setiap input/ubah BKU memiliki **kriteria pembayaran wajib: Tunai, SIPLah, atau Ekstrakurikuler** (hanya tiga pilihan tersebut). Kriteria disimpan di transaksi lokal, dapat diubah pada transaksi ARKAS tanpa tertimpa sync, dan ditampilkan di daftar BKU serta pemilih Cetak BEND26.
+- Rekap bulanan menampilkan **Pagu Anggaran** (jumlah RAPBS terpetakan), **Pagu Realisasi**, dan sisa; total setahun sama dengan rekap tahunan di Dashboard. Tahun 2024–2026 tetap menjadi arsip ARKAS (tidak dipakai untuk alur BKU baru).
+- **Menu `/bku` (Penatausahaan)**: pilihan tahun memuat 2027+ sebagai alur BKU lokal dan 2024–2026 sebagai **arsip ARKAS read-only**. Tahun aktif 2027+ menampilkan badge versi anggaran aktif (AWAL/PERGESERAN/PERUBAHAN, disahkan/belum disahkan/uji coba). Bila besok ARKAS membawa versi baru, badge dan pilihan RAPBS/pagu mengikuti versi aktif setelah sync; versi lama menjadi riwayat.
+- Memilih tahun arsip 2024–2026 di `/bku` hanya menampilkan gambaran read-only: ringkasan pagu/realisasi arsip dan kartu bulanan, tanpa tombol tambah BKU/penerimaan dana, tanpa periode BKU baru, dan tanpa perubahan data ARKAS. Link **Rekapitulasi** dan **Pagu & Versi** tersedia untuk detail arsip.
+
+## 6b. Penatausahaan BKU bulanan lengkap (Bank/Tunai, transfer, setoran, tutup buku)
+
+Menu **Penatausahaan** (`/bku/`) menampilkan rekap 12 bulan per sumber dana (status Aktif/Ditutup/Belum) tanpa rincian transaksi; rincian baru terbuka setelah memilih bulan yang dituju. Tombol **Tambah Penerimaan Dana** berada di bagian atas halaman awal dalam bentuk modal untuk bulan aktif, sedangkan **Tarik Tunai**, **Belanja**, **Setoran**, dan **Tutup Buku** berada di rincian bulan terpilih:
+
+- **Saldo awal**: Januari/awal tahun diisi manual (**Saldo Bank/Non Tunai** dan **Saldo Kas Tunai**). Bulan berikutnya otomatis memakai saldo akhir snapshot tutup buku bulan sebelumnya.
+- **Pos kas otomatis dari kriteria pembayaran**: **SIPLah → Bank/Non Tunai**; **Tunai** dan **Ekstrakurikuler → Kas Tunai**. Tidak perlu memilih pos manual.
+- **Tombol entri per jenis**: `+ Belanja (BPU)` (RAPBS induk & hard-block pagu tetap berlaku), `+ Terima Dana Pusat` (hanya modal di halaman awal Penatausahaan untuk bulan aktif), `Tarik Tunai` (modal di rincian bulan), dan `+ Setor Pajak/SIPLah`.
+- **Terima Dana dari Pusat** memakai form khusus (bukan form BKU biasa): hanya tanggal dana diterima, tanggal transfer dari pusat, tahap penerimaan (**Tahap 1 / Tahap 2** dalam satu tahun), nominal, serta no. bukti/keterangan opsional. Seluruhnya **non tunai (Bank / Non Tunai)**, tanpa RAPBS/kelompok sehingga **tidak dihitung sebagai realisasi/pagu** dan tidak masuk BEND26. Tahap yang sama tidak dapat dicatat dua kali untuk tahun/sumber dana yang sama.
+- **Tarik Tunai** bukan transaksi belanja biasa: dicatat sekali (tanggal ambil, no. bukti opsional, jumlah) dan otomatis membuat dua baris BKU: **Tarik Tunai** (pengeluaran pos Bank) dan **Pergeseran Uang di Bank** (penerimaan pos Kas Tunai). Saldo total tidak berubah; kedua baris selalu diubah/dihapus bersama; **tidak dihitung sebagai realisasi/pagu** dan tidak masuk BEND26.
+- **Validasi Tarik Tunai**: tanggal tidak boleh sebelum **Terima Dana dari Pusat** (penerimaan pertama pada atau sebelum tanggal Tarik Tunai), dan jumlah tidak boleh melebihi saldo Bank yang tersedia pada tanggal tersebut. Mengubah tanggal Terima Dana menjadi melewati Tarik Tunai, atau menghapus Terima Dana yang membuat Tarik Tunai menjadi sebelum dana diterima, akan ditolak.
+- **Setor Pajak/SIPLah** (mis. Terima/Setor PPh 21/23, Terima/Setor SIPLah) dicatat sebagai entri tersendiri; **tidak dihitung sebagai realisasi belanja/pagu** dan tidak masuk BEND26.
+- **Pajak dipungut (BEND26)**: saat entri Belanja (BPU), pajak dihitung otomatis dari kode rekening anggaran induk dan nilai bruto: makanan/minuman (`5.1.02.01.01.0052`, `5.1.02.01.01.0055`) → **PPh 23 2% + PHR/pajak daerah 8%**; honorarium (`5.1.02.02.01.0001`–`0013`) → **PPh 21 2,5%**; pemeliharaan (`5.1.02.03*`) → **PPh 23 2%**; kode lain (termasuk Jasa Tenaga Ahli) → 0. Tersedia opsi **hitung otomatis/manual** di form; nominal disimpan di transaksi (tidak mengurangi saldo BKU/realisasi/pagu) dan mengisi kotak **“Telah dipungut”** pada BEND26. Transaksi lama/arsip tidak dihitung ulang.
+- **Pengendalian saldo**: simpan/edit/hapus ditolak bila menyebabkan saldo Bank atau Kas Tunai minus (mis. belanja tunai melebihi uang tunai, atau Tarik Tunai melebihi saldo Bank).
+- **Tabel buku kas** menampilkan saldo berjalan per baris (total, Bank, Tunai) seperti format BKU ARKAS.
+- **Tutup Buku** menyimpan snapshot **Saldo Bank**, **Saldo Kas Tunai**, **Jumlah**, tanggal tutup, serta nama/NIP Kepala Sekolah & Bendahara; saldo awal bulan berikutnya dibuat otomatis. Tutup buku ditolak bila saldo awal belum ada atau saldo pos masih minus.
+- **Buka kembali/edit/hapus** pada bulan yang sudah ditutup akan membuka bulan tersebut, menghapus snapshot penutupan bulan itu dan bulan sesudahnya, serta menghapus saldo awal otomatis yang sudah tidak valid; bulan-bulan setelahnya perlu ditutup ulang agar saldo awalnya terkoreksi.
+- **Cetak BKU** (`/bku/<tahun>/<bulan>/cetak/`) menampilkan format buku kas bulanan lengkap (identitas sekolah, saldo awal Bank/Tunai, rincian penerimaan/pengeluaran/saldo berjalan, blok tutup buku, dan kolom tanda tangan) siap dicetak/disimpan PDF dengan Ctrl+P.
+- Menu **Rekapitulasi** (`/transaksi/`) bersifat baca saja dan menampilkan **7 Pagu Anggaran** (PAKAI HABIS, JASA, PERALATAN & MESIN, ASET TETAP LAINNYA, HONORARIUM, PEMELIHARAAN, PERJALANAN DINAS) beserta realisasi, sisa pagu, dan serapan. Filter **Bulan** menampilkan realisasi bulan tersebut (pagu tahunan tetap terlihat, sisa dihitung s.d. bulan terpilih); pilihan **Setahun penuh** menampilkan rekap tahunan. Rincian belanja terealisasi di bawahnya dikelompokkan per kategori lengkap dengan tanggal, kode rekening, nama rekening RAPBS, uraian, dan nilai sehingga mudah diperiksa; daftar transaksi umum dan blok jumlah transaksi sudah dihapus. Kategori selalu mengikuti kode rekening anggaran induk (bukan uraian bebas), dan semua entri/perubahan BKU dilakukan di menu **Penatausahaan**. Data ARKAS lama tidak perlu dipetakan pos kasnya (pos ditentukan saat entri lewat kriteria pembayaran).
+
+## 6c. Penanganan versi baru RKAS (AWAL / PERGESERAN / PERUBAHAN) — 2027+
+
+arkas-bridge **tidak membuat atau memproses** pergeseran/perubahan. Bridge hanya menyelaraskan data hasil baca ARKAS dengan realisasi yang sudah tercatat.
+
+1. **Versi aktif (khusus 2027+)**
+   - Utamakan versi terbaru yang **sudah disahkan** (`is_approve=1`).
+   - Jika belum ada versi yang disahkan (mis. 2027 masih masa review dinas), versi terbaru yang tersedia dipakai sebagai **mode uji coba** dan ditandai "belum disahkan".
+   - Bila sudah ada versi disahkan lalu muncul draft yang belum disahkan, versi disahkan tetap aktif; draft hanya tampil sebagai calon perubahan (nonaktif).
+   - Versi baru yang aktif otomatis menonaktifkan versi lama (`is_terkini=False`, menjadi riwayat). Audit log mencatat `VERSI_AKTIF` berisi versi lama → versi baru.
+   - Tahun arsip 2024–2026 tidak dihitung ulang / tidak dibuat perbandingan baru.
+2. **Realisasi tetap utuh dan tetap terhitung**
+   - `Transaksi.rapbs_bulan` menyimpan bulan anggaran RAPBS yang dipakai transaksi.
+   - Pemakaian anggaran induk dihitung lintas versi dengan kunci **`(tahun, sumber dana, bulan RAPBS, kode rekening)`**, bukan ID baris RAPBS ARKAS, karena setiap versi ARKAS membuat ID `rapbs` / `rapbs_periode` baru.
+   - Transaksi lama tidak diubah sync (saldo, kelompok, tanggal, uraian, pajak, teks BEND26, relasi RAPBS asal untuk riwayat tetap utuh). Realisasi lama tetap mengurangi item yang sama di versi baru.
+   - Transaksi BPU baru hanya memakai RAPBS dari versi aktif; service menolak RAPBS dari versi nonaktif.
+   - Saat transaksi lama diedit, RAPBS diarahkan ke padanan di versi aktif (kunci bulan + kode rekening). Bila tidak ada padanan, halaman edit menampilkan peringatan **Perlu dicek** dan pengguna harus memilih anggaran induk versi aktif.
+3. **PERGESERAN vs PERUBAHAN**
+   - Cara ARKAS mencatat versi (difikasi kode ARKAS + data `anggaran`): `is_revisi` memakai **pita kelipatan 100**.
+     - `is_revisi = 0` → **AWAL**.
+     - `is_revisi = 1..99` → **PERGESERAN ke-N** dari AWAL; boleh berulang kali, hanya setelah AWAL disahkan Dinas (`is_approve=1`); kuota `count_allow_pergeseran`.
+     - `is_revisi = 100, 200, ...` → **PERUBAHAN ke-M**; biasanya baru sekitar September (setelan `month_perubahan`), butuh periode BKU selesai (`PerubahanPeriodeBkuNotDoneYet`) dan kuota `count_allow_perubahan`.
+     - `is_revisi = 101..199, 201..299, ...` → **PERGESERAN ke-N dari Perubahan ke-M** (pergeseran di atas RKAS hasil Perubahan).
+   - Contoh: `is_revisi = 102` berarti **PERGESERAN ke-2 dari Perubahan ke-1**, bukan pergeseran ke-2 dari AWAL.
+   - `PERGESERAN` seharusnya tidak mengubah pagu kelompok. Bila sumber ARKAS menunjukkan perubahan pagu, bridge memberi peringatan "Perlu dicek di ARKAS" tetapi tetap mengimpor apa adanya.
+   - `PERUBAHAN` boleh mengubah pagu lintas kelompok; perubahannya ditampilkan sebagai catatan informasi.
+   - Bila pagu baru lebih kecil dari realisasi berjalan (atau anggaran item baru lebih kecil dari realisasi item), bridge memberi peringatan; realisasi lama tetap tercatat dan hard-block tetap mencegah realisasi baru melebihi pagu.
+4. **Tampilan**
+   - **Sinkronisasi**: ringkasan versi aktif setelah sync + kartu perbandingan tiap versi baru/berubah (pagu, item, dampak realisasi, peringatan, transaksi tanpa padanan) sebelum konfirmasi.
+   - **Pagu & Versi → Detail Versi**: label **Aktif** vs **Riwayat (nonaktif)** vs **Calon perubahan (belum disahkan, nonaktif)** + kartu perbandingan dengan versi induk.
+   - **Form belanja/ubah BKU**: badge versi aktif yang dipakai (termasuk penanda "Belum disahkan · uji coba 2027").
+   - **Rekapitulasi**: tetap memakai versi aktif + seluruh realisasi tersimpan.
+
+## 7. Cetak BEND26
+
+Menu **Cetak BEND26** → pilih tahun/bulan/sumber/kelompok/kriteria pembayaran → centang transaksi (hanya BKU `BPU`) → **Pratinjau & Cetak** (satu halaman F4 portrait berisi 2 slip) → tombol **Cetak** (Ctrl+P, pilih Simpan sebagai PDF) atau **Unduh PDF**. Data BEND26 **hanya diambil dari BKU yang sudah di entri** (tidak ada entri manual BEND26 terpisah). Teks otomatis BEND26 mengikuti pola ARKAS; teks khusus, BKP, dan kriteria pembayaran dapat disunting per transaksi di form ubah transaksi (tidak tertimpa sync). Keterangan lampiran pada BEND26 mengikuti kriteria pembayaran: **Tunai → `(Nota Terlampir)`**, **SIPLah → `(Surat Pesanan Terlampir)`**, **Ekstrakurikuler → `(Daftar Penerimaan Terlampir)`** (berlaku juga bila teks BEND26 disunting). Nama penjabat penandatangan mengikuti tabel penjabat per tahun dari ARKAS.
+
+Setiap BKU memiliki dua tanggal: **tanggal pencatatan BKU** (wajib, saat dana tunai/non tunai tersedia; menentukan bulan aktif, rekap, dan tanggal bawah BEND26) dan **tanggal kegiatan/transaksi nyata** (opsional, boleh lebih awal bila kegiatan sudah berjalan sebelum dana tersedia; dipakai pada kalimat uraian BEND26 “... pada tanggal ...”). Bila tanggal kegiatan kosong, tanggal pencatatan dipakai untuk keduanya.
+
+## 8. Cadangan & pemulihan database
+
+```powershell
+.venv\Scripts\python.exe skrip\cadangkan_db.py            # -> backup\arkas_bridge_YYYYMMDD_HHMMSS.dump
+.venv\Scripts\python.exe skrip\cadangkan_db.py --folder D:\backup-arkas --simpan 30
+```
+
+Pemulihan (hati-hati, menimpa isi database aplikasi):
+
+```powershell
+$env:PGPASSWORD = "<DB_PASSWORD dari .env>"
+& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -h 127.0.0.1 -U arkas_bridge -d arkas_bridge --clean --if-exists --no-owner "backup\arkas_bridge_YYYYMMDD_HHMMSS.dump"
+Remove-Item Env:PGPASSWORD
+```
+
+Cadangkan juga `.env` di tempat aman terpisah (berisi kunci dekripsi ARKAS).
+
+## 9. Catatan keamanan
+
+- `.env` berisi `DB_PASSWORD` dan `ARKAS_DB_KEY`; file ini sudah masuk `.gitignore`. Batasi izin baca folder proyek (NTFS) hanya untuk akun Windows yang menjalankan aplikasi.
+- Jalankan dengan `DJANGO_DEBUG=0` dan `DJANGO_ALLOWED_HOSTS` yang spesifik.
+- Database ARKAS hanya dibaca melalui salinan snapshot dengan `sqlite3_open_v2` read-only; DLL SQLCipher (`vendor\sqlite3.dll`) adalah salinan dari ARKAS.
+- **Batasan wajib:** folder instalasi ARKAS asli, database ARKAS asli, dan kode sumber ARKAS **tidak pernah disentuh, diubah, atau ditulis** oleh aplikasi maupun pengujian. Aplikasi hanya menyalin snapshot untuk dibaca. Pengujian skenario pergeseran/perubahan memakai database dummy terpisah di `uji_data/arkas_dummy/` (salinan dari ARKAS yang dimodifikasi hanya pada dummy); database dummy diabaikan git dan tidak dipakai saat runtime normal.
+- Pengujian integrasi sinkronisasi memakai transaksi database yang di-rollback (atau database uji terpisah), sehingga PostgreSQL `arkas_bridge` milik pengguna tidak berubah. Hash file ARKAS asli diverifikasi identik sebelum dan sesudah pengujian.
+- Saat menyiapkan/menguji dummy, pastikan `ARKAS_DB_FILE` diarahkan ke file dummy hanya pada proses pengujian; jangan pernah mengarahkan operasi tulis ke database ARKAS asli.
+- Jangan memakai kredensial DB ARKAS, database `siakad`, atau akun Windows ARKAS untuk aplikasi ini.
+- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak, dan pengaturan.
+
+## 10. Struktur folder
+
+```
+C:\arkas-bridge\
+├─ config\                 # setting Django, URL, WSGI
+├─ bridge\
+│  ├─ models.py            # model data (versi anggaran, pagu, transaksi, mapping, anomali, audit, profil)
+│  ├─ mapping.py           # aturan 7 kelompok, format rupiah, terbilang
+│  ├─ arkas_reader.py      # baca snapshot SQLCipher via sqlite3.dll (ctypes)
+│  ├─ arkas_sync.py        # deteksi diff 2 tahap & penerapan
+│  ├─ services.py          # rekap pagu/realisasi, hard-block, slip BEND26
+│  ├─ views.py, forms.py, urls.py
+│  ├─ templates\bridge\    # seluruh halaman + template cetak BEND26
+│  ├─ static\bridge\       # app.css, app-ui.js, bku-ui.js (CSS/JS lokal, tanpa CDN)
+│  ├─ management\commands\ # sync_arkas, seed_kelompok, buat_pengguna
+│  └─ migrations\
+├─ skrip\cadangkan_db.py   # backup pg_dump
+├─ vendor\sqlite3.dll      # DLL SQLCipher (salinan dari ARKAS)
+├─ acuan\                  # file acuan (tidak diubah)
+├─ snapshots\              # salinan sementara snapshot ARKAS (otomatis dihapus)
+├─ staticfiles\            # hasil collectstatic (Whitenoise)
+├─ jalankan.bat
+├─ manage.py
+├─ requirements.txt
+├─ .env                    # RAHASIA — jangan dibagikan
+└─ .env.example
+```
+
+## 11. Pemecahan masalah
+
+- **PDF BEND26 gagal (503)**: pastikan Microsoft Edge terpasang; atau gunakan tombol **Cetak** di pratinjau lalu pilih *Simpan sebagai PDF*.
+- **Sync gagal membaca ARKAS**: pastikan ARKAS pernah dijalankan di akun Windows ini (`%APPDATA%\Arkas\arkas.db` ada) dan `ARKAS_DB_KEY` benar. Cek menu Sinkronisasi atau jalankan `manage.py sync_arkas`.
+- **Tidak bisa login**: buat ulang pengguna dengan `manage.py buat_pengguna --username ... --ubah --peran ...`.
+- **Lupa migrasi setelah memperbarui kode**: `manage.py migrate && manage.py collectstatic --noinput`.

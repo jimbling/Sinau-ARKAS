@@ -1,0 +1,72 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Pagu &amp; Versi Anggaran{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:sinkron' %}">⇅ Sinkronisasi</a>
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-tahun">Tahun anggaran</label>
+        <select name="tahun" id="f-tahun" class="input" onchange="this.form.submit()">
+          <option value="">Semua tahun</option>
+          {% for th in tahun_tersedia %}<option value="{{ th }}" {% if th == tahun %}selected{% endif %}>{{ th }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="grow small muted">
+        Versi dibaca dari tabel <code>anggaran</code> ARKAS; penanda mengikuti cara ARKAS mencatat <code>is_revisi</code>:
+        <span class="badge badge-info">AWAL</span> (is_revisi = 0),
+        <span class="badge badge-warn">PERGESERAN ke-N</span> (is_revisi = N, N &lt; 100 — pergeseran di atas AWAL, boleh berulang kali setelah disahkan Dinas),
+        <span class="badge badge-purple">PERUBAHAN ke-N</span> (is_revisi = 100×N — biasanya baru sekitar September),
+        <span class="badge badge-warn">PERGESERAN ke-N dari Perubahan ke-M</span> (is_revisi = 100×M + N). Baris <code>soft_delete=1</code> diabaikan.
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div><div class="title">Daftar Versi Anggaran{% if tahun %} — {{ tahun }}{% endif %}</div><div class="sub">Klik "Detail" untuk melihat rincian pagu per kelompok dan item RAPBS.</div></div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact tabel-pagu">
+        <thead>
+          <tr>
+            <th>Tahun</th>
+            <th>Sumber Dana</th>
+            <th>Versi &amp; Status</th>
+            {% for k in kelompok %}<th class="num">{{ k.nama }}</th>{% endfor %}
+            <th class="num">Total Pagu</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in baris %}
+            <tr>
+              <td>{{ b.versi.tahun }}</td>
+              <td>{{ b.versi.nama_sumber_dana }}</td>
+              <td class="nowrap">
+                <span class="badge {% if b.versi.jenis_versi == 'AWAL' %}badge-info{% elif b.versi.jenis_versi == 'PERUBAHAN' %}badge-purple{% else %}badge-warn{% endif %}">{{ b.versi.label_versi }}</span>
+                <div class="tiny muted">rev {{ b.versi.is_revisi }}</div>
+                <div class="mt-4">
+                  {% if b.versi.is_terkini %}<span class="badge badge-primary">Aktif</span>{% else %}<span class="badge badge-muted">Riwayat (nonaktif)</span>{% endif %}
+                  {% if b.versi.is_approve %}<span class="badge badge-ok">Disahkan</span>{% else %}<span class="badge badge-warn">Belum disahkan{% if b.versi.tahun >= 2027 and b.versi.is_terkini %} &middot; uji coba{% endif %}</span>{% endif %}
+                  {% if b.versi.anomali_lintas_kelompok %}<span class="badge badge-danger" title="Pergeseran lintas kelompok">Anomali</span>{% endif %}
+                </div>
+              </td>
+              {% for nilai in b.pagu %}<td class="num">{{ nilai|rupiah }}</td>{% endfor %}
+              <td class="num"><strong>{{ b.total|rupiah }}</strong></td>
+              <td class="nowrap"><a class="btn btn-xs" href="{% url 'bridge:pagu_detail' b.versi.pk %}">Detail →</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="{{ kelompok|length|add:5 }}" class="empty">Belum ada data versi anggaran. Lakukan sinkronisasi ARKAS terlebih dahulu.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

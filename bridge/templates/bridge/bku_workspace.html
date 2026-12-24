@@ -1,0 +1,470 @@
+{% extends "bridge/base.html" %}
+{% load static bridge_extras %}
+{% block title %}BKU {{ nama_bulan }} {{ tahun }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:bku_workspace' %}?tahun={{ tahun }}{% if sumber_id %}&sumber={{ sumber_id }}{% endif %}">← Rekap BKU</a>
+  {% if boleh_ubah and bulan_buka and ledger and ledger.ada_awal and not ledger.saldo_negatif %}
+    <button class="btn btn-primary" type="button" data-open-dialog="tutup-dialog">Tutup Buku</button>
+  {% endif %}
+  {% if sumber %}<a class="btn" href="{% url 'bridge:bku_cetak' tahun bulan %}?sumber={{ sumber.id }}">Cetak BKU</a>{% endif %}
+{% endblock %}
+{% block content %}
+
+<div class="card bku-head">
+  <div class="card-body">
+    <div class="row between bku-head-row">
+      <div>
+        <div class="bku-title">Buku Kas Umum — {{ nama_bulan }} {{ tahun }}</div>
+        <div class="sub muted small">
+          {% if sumber %}Sumber: {{ sumber.nama }}{% endif %}
+        </div>
+      </div>
+      <div class="bku-head-right">
+        {% if sumber_list|length > 1 %}
+          <form method="get" class="row bku-toolbar-form">
+            <input type="hidden" name="pos" value="{{ tab_pos }}">
+            <label for="f-sumber-bku" class="small muted">Sumber</label>
+            <select name="sumber" id="f-sumber-bku" class="input input-sm" onchange="this.form.submit()">
+              {% for s in sumber_list %}
+                <option value="{{ s.id }}" {% if sumber and s.id == sumber.id %}selected{% endif %}>{{ s.nama }}</option>
+              {% endfor %}
+            </select>
+            <noscript><button class="btn btn-sm" type="submit">Tampilkan</button></noscript>
+          </form>
+        {% endif %}
+        {% if sumber %}
+          <span class="badge badge-lg {% if periode.status == 'BUKA' %}badge-ok{% elif periode.status == 'TUTUP' %}badge-muted{% else %}badge-warn{% endif %}">
+            {{ periode.nama_bulan }} {{ tahun }} · {{ periode.get_status_display }}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+    {% if periode.status == 'BELUM' %}
+      <div class="note note-warn mt-8">Bulan belum dibuka. Selesaikan Tutup Buku bulan sebelumnya.</div>
+    {% endif %}
+    {% if periode.status == 'TUTUP' and not penutupan %}
+      <div class="note note-warn mt-8">
+        Status bulan ini <strong>Ditutup</strong>, tetapi snapshot penutupannya belum ada / sudah tidak valid karena ada koreksi
+        pada bulan sebelumnya. Buka kembali bulan ini bila perlu ditutup ulang.
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not sumber %}
+  <div class="card"><div class="card-body empty">Sumber dana untuk tahun {{ tahun }} belum tersedia.</div></div>
+{% else %}
+  {% if ledger %}
+  <div class="card bku-hero">
+    <div class="hero-grid">
+      <div>
+        <div class="hero-label">TOTAL DANA TERSEDIA</div>
+        <div class="hero-amount">Rp {{ ledger.saldo_akhir|rupiah }}</div>
+        <div class="hero-sub">Saldo akhir {{ nama_bulan }} {{ tahun }} · Bank/Non Tunai dan Kas Tunai tercatat terpisah</div>
+        <div class="hero-tiles">
+          <div class="balance-tile bank">
+            <div class="bt-label"><span class="badge badge-info">Bank / Non Tunai</span></div>
+            <div class="bt-value">Rp {{ ledger.saldo_bank|rupiah }}</div>
+            <div class="bt-hint">Saldo awal Rp {{ ledger.awal_bank|rupiah }}</div>
+          </div>
+          <div class="balance-tile tunai">
+            <div class="bt-label"><span class="badge badge-muted">Kas Tunai</span></div>
+            <div class="bt-value">Rp {{ ledger.saldo_tunai|rupiah }}</div>
+            <div class="bt-hint">Saldo awal Rp {{ ledger.awal_tunai|rupiah }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-side">
+        {% if bisa_entri %}
+          <div class="hero-quick-label">Aksi BKU</div>
+          {% if form_transfer %}
+            <button class="btn btn-sm w-100" type="button" data-open-dialog="modal-transfer">Tarik Tunai</button>
+          {% endif %}
+          <a class="btn btn-sm w-100" href="{% url 'bridge:bku_tambah' tahun bulan 'belanja' %}?sumber={{ sumber_id }}">+ Belanja (BPU)</a>
+          <a class="btn btn-sm w-100" href="{% url 'bridge:bku_tambah' tahun bulan 'setoran' %}?sumber={{ sumber_id }}">Setor Pajak/SIPLah</a>
+          {% if semua_tahap %}
+            <div class="tiny muted mt-4">Kedua tahap penerimaan (Tahap 1 &amp; Tahap 2) sudah dicatat</div>
+          {% endif %}
+        {% elif periode.status == 'BELUM' %}
+          <span class="badge badge-warn">Belum dibuka</span>
+          <div class="tiny muted mt-8">Terbuka otomatis setelah Tutup Buku bulan sebelumnya.</div>
+        {% elif not bulan_buka %}
+          <span class="badge badge-muted">Bulan terkunci</span>
+          <div class="tiny muted mt-8">Buka kembali bulan ini untuk melakukan koreksi BKU.</div>
+        {% elif not ledger.ada_awal %}
+          <span class="badge badge-warn">Saldo awal belum diisi</span>
+          <div class="tiny muted mt-8">Isi saldo awal terlebih dahulu untuk memulai entri.</div>
+        {% else %}
+          <span class="badge badge-muted">Hanya lihat</span>
+          <div class="tiny muted mt-8">Entri BKU hanya dapat dilakukan Admin/Bendahara.</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="mini-stats">
+      <div><span class="ms-label">Saldo Awal</span><span class="ms-value">Rp {{ ledger.awal_total|rupiah }}</span></div>
+      <div><span class="ms-label">Penerimaan (bulan ini)</span><span class="ms-value">Rp {{ ledger.penerimaan_baris|rupiah }}</span></div>
+      <div><span class="ms-label">Pengeluaran</span><span class="ms-value">Rp {{ ledger.total_pengeluaran|rupiah }}</span><span class="ms-hint">{{ ledger.jumlah_baris }} baris</span></div>
+      <div><span class="ms-label">Saldo Akhir</span><span class="ms-value">Rp {{ ledger.saldo_akhir|rupiah }}</span></div>
+    </div>
+  </div>
+
+  {% if ledger.saldo_negatif %}
+    <div class="note note-warn mb-16">
+      <strong>Perhatian:</strong> ada saldo pos Bank atau Kas Tunai yang minus. Periksa saldo awal atau urutan transaksi
+      (mis. lakukan Tarik Tunai sebelum belanja tunai). Tutup buku akan ditolak sampai saldo tidak minus.
+    </div>
+  {% endif %}
+
+  {% if not ledger.ada_awal %}
+    {% if periode.status == 'BUKA' %}
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head">
+        <div>
+          <div class="title">Saldo Awal {{ nama_bulan }} {{ tahun }}</div>
+          <div class="sub">Saldo awal bulan ini belum diisi. Isi saldo Bank/Non Tunai dan Kas Tunai terlebih dahulu sebelum entri BKU.</div>
+        </div>
+        <span class="badge badge-warn">Belum ada saldo awal</span>
+      </div>
+      <div class="card-body">
+        {% if bisa_ubah_saldo_awal %}
+          <form method="post" action="{% url 'bridge:bku_saldo_awal' tahun bulan %}" class="filter-bar" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="sumber" value="{{ sumber_id }}">
+            <div class="field">
+              <label for="{{ saldo_awal_form.saldo_bank.id_for_label }}">{{ saldo_awal_form.saldo_bank.label }}</label>
+              {{ saldo_awal_form.saldo_bank }}{{ saldo_awal_form.saldo_bank.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ saldo_awal_form.saldo_tunai.id_for_label }}">{{ saldo_awal_form.saldo_tunai.label }}</label>
+              {{ saldo_awal_form.saldo_tunai }}{{ saldo_awal_form.saldo_tunai.errors }}
+            </div>
+            <button class="btn btn-primary" type="submit">Simpan Saldo Awal</button>
+          </form>
+          <div class="helptext mt-8">Saldo awal Januari diinput manual. Bulan-bulan berikutnya otomatis mengikuti saldo akhir tutup buku bulan sebelumnya.</div>
+        {% else %}
+          <div class="small muted">Saldo awal hanya dapat diisi pada bulan yang sedang aktif oleh Admin/Bendahara.</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  {% else %}
+    <div class="card saldo-awal-card">
+      <div class="card-body">
+        <div class="row between">
+          <div>
+            <div class="title">Saldo Awal {{ nama_bulan }} {{ tahun }}</div>
+            <div class="sub muted small">
+              Bank/Non Tunai <strong>Rp {{ ledger.awal_bank|rupiah }}</strong> · Kas Tunai <strong>Rp {{ ledger.awal_tunai|rupiah }}</strong>
+              · {% if ledger.asal_awal == 'OTOMATIS' %}otomatis dari tutup buku bulan sebelumnya{% elif ledger.asal_awal == 'ARKAS' %}dari ARKAS{% else %}diisi manual{% endif %}
+            </div>
+          </div>
+          {% if bisa_ubah_saldo_awal %}
+            <span class="badge badge-muted">Bisa dikoreksi</span>
+          {% endif %}
+        </div>
+        {% if bisa_ubah_saldo_awal %}
+          <details class="inline-edit mt-8">
+            <summary class="btn btn-sm">Ubah Saldo Awal</summary>
+            <form method="post" action="{% url 'bridge:bku_saldo_awal' tahun bulan %}" class="inline-edit-form" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="sumber" value="{{ sumber_id }}">
+              <div class="field">
+                <label for="{{ saldo_awal_form.saldo_bank.id_for_label }}">{{ saldo_awal_form.saldo_bank.label }}</label>
+                {{ saldo_awal_form.saldo_bank }}{{ saldo_awal_form.saldo_bank.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ saldo_awal_form.saldo_tunai.id_for_label }}">{{ saldo_awal_form.saldo_tunai.label }}</label>
+                {{ saldo_awal_form.saldo_tunai }}{{ saldo_awal_form.saldo_tunai.errors }}
+              </div>
+              <button class="btn btn-sm btn-primary" type="submit">Simpan Saldo Awal</button>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card" id="buku-kas" style="margin-bottom:16px">
+    <div class="card-head">
+      <div>
+        <div class="title">Rincian Transaksi — {{ nama_bulan }} {{ tahun }}</div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Filter pos kas">
+        <a class="tab {% if tab_pos == 'semua' %}active{% endif %}" href="?sumber={{ sumber_id }}&pos=semua">Semua</a>
+        <a class="tab {% if tab_pos == 'bank' %}active{% endif %}" href="?sumber={{ sumber_id }}&pos=bank">Bank / Non Tunai</a>
+        <a class="tab {% if tab_pos == 'tunai' %}active{% endif %}" href="?sumber={{ sumber_id }}&pos=tunai">Kas Tunai</a>
+      </div>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table compact">
+          <thead>
+            <tr>
+              <th>Tanggal</th><th>No. Bukti</th><th>Uraian</th>
+              <th class="num">Penerimaan (Rp)</th><th class="num">Pengeluaran (Rp)</th>
+              <th class="num">Saldo (Rp)</th><th>Pos</th><th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if ledger.ada_awal %}
+              {% if tab_pos != 'tunai' %}
+                <tr>
+                  <td class="nowrap">{{ periode.tahun }}-{{ periode.bulan|stringformat:"02d" }}-01</td>
+                  <td>—</td>
+                  <td><strong>Saldo Bank bulan sebelumnya</strong></td>
+                  <td class="num">{{ ledger.awal_bank|rupiah }}</td>
+                  <td class="num">—</td>
+                  <td class="num"><strong>{{ ledger.awal_bank|rupiah }}</strong></td>
+                  <td><span class="badge badge-info">Bank / Non Tunai</span></td>
+                  <td></td>
+                </tr>
+              {% endif %}
+              {% if tab_pos != 'bank' %}
+                <tr>
+                  <td class="nowrap">{{ periode.tahun }}-{{ periode.bulan|stringformat:"02d" }}-01</td>
+                  <td>—</td>
+                  <td><strong>Saldo Tunai bulan sebelumnya</strong></td>
+                  <td class="num">{{ ledger.awal_tunai|rupiah }}</td>
+                  <td class="num">—</td>
+                  <td class="num"><strong>{% if tab_pos == 'tunai' %}{{ ledger.awal_tunai|rupiah }}{% else %}{{ ledger.awal_total|rupiah }}{% endif %}</strong></td>
+                  <td><span class="badge badge-muted">Kas Tunai</span></td>
+                  <td></td>
+                </tr>
+              {% endif %}
+            {% endif %}
+            {% for b in baris_tampil %}
+              {% with t=b.obj %}
+              <tr>
+                <td class="nowrap">
+                  {{ b.tanggal|date:"d/m/Y" }}
+                  {% if t.jenis_mutasi == 'DANA_PUSAT' and t.tanggal_transfer %}
+                    <div class="tiny"><span class="badge badge-muted" title="Tanggal transfer dari pusat">Transfer {{ t.tanggal_transfer|date:"d/m/Y" }}</span></div>
+                  {% endif %}
+                  {% if t.tanggal_kegiatan and t.tanggal_kegiatan != t.tanggal %}
+                    <div class="tiny"><span class="badge badge-muted" title="Tanggal kegiatan/transaksi nyata">Kegiatan {{ t.tanggal_kegiatan|date:"d/m/Y" }}</span></div>
+                  {% endif %}
+                </td>
+                <td class="nowrap">
+                  <strong>{{ t.no_bukti|default:"—" }}</strong>
+                  <div class="tiny"><span class="badge {% if t.kode_bku == 'BPU' %}badge-warn{% else %}badge-info{% endif %}">{{ t.kode_bku }}</span></div>
+                </td>
+                <td style="min-width:210px">
+                  {{ t.uraian|default:"—" }}
+                  {% if t.kode_rekening %}<div class="tiny mono muted">{{ t.kode_rekening }}</div>{% endif %}
+                  <div class="tiny">
+                    {% if t.jenis_mutasi == 'TRANSFER' %}<span class="badge badge-warn">Tarik Tunai / Pergeseran</span>
+                    {% elif t.jenis_mutasi == 'DANA_PUSAT' %}<span class="badge badge-ok">Terima Dana Pusat · Tahap {{ t.tahap }}</span>
+                    {% elif t.jenis_mutasi == 'SETORAN' %}<span class="badge badge-muted">Setoran / Pajak / SIPLah</span>
+                    {% else %}
+                      <span class="badge {% if t.metode_pembayaran == 'SIPLAH' %}badge-info{% elif t.metode_pembayaran == 'EKSTRAKURIKULER' %}badge-warn{% else %}badge-muted{% endif %}">{{ t.get_metode_pembayaran_display }}</span>
+                    {% endif %}
+                    {% if t.kelompok %}<span class="badge badge-primary">{{ t.kelompok.nama }}</span>{% endif %}
+                    {% if t.teks_bend26 %}<span class="badge badge-primary">teks BEND26 khusus</span>{% endif %}
+                    {% if not t.ada_di_arkas %}<span class="badge badge-muted">tidak ada lagi di ARKAS</span>{% endif %}
+                  </div>
+                  {% if t.pajak_total %}
+                    <div class="tiny mt-4">
+                      <span class="badge badge-info">Pajak dipungut Rp {{ t.pajak_total|rupiah }}</span>
+                      <span class="d-block muted">{% for label, nilai in t.pajak_rincian %}{{ label }} Rp {{ nilai|rupiah }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+                    </div>
+                  {% endif %}
+                </td>
+                <td class="num">{% if b.penerimaan %}{{ b.penerimaan|rupiah }}{% else %}—{% endif %}</td>
+                <td class="num">{% if b.pengeluaran %}{{ b.pengeluaran|rupiah }}{% else %}—{% endif %}</td>
+                <td class="num">
+                  {% if tab_pos == 'bank' %}
+                    {{ b.saldo_bank|rupiah }}
+                  {% elif tab_pos == 'tunai' %}
+                    {{ b.saldo_tunai|rupiah }}
+                  {% else %}
+                    {{ b.saldo|rupiah }}
+                    <div class="tiny muted">Bank {{ b.saldo_bank|rupiah }}<br>Tunai {{ b.saldo_tunai|rupiah }}</div>
+                  {% endif %}
+                </td>
+                <td class="nowrap">
+                  {% if b.pos_kas == 'BANK' %}<span class="badge badge-info">Bank</span>{% else %}<span class="badge badge-muted">Tunai</span>{% endif %}
+                </td>
+                <td class="nowrap">
+                  {% if boleh_ubah %}
+                    {% if t.asal == 'ARKAS' %}
+                      <a class="btn btn-xs" href="{% url 'bridge:transaksi_ubah' t.pk %}?next={{ request.get_full_path|urlencode }}">Teks cetak</a>
+                    {% elif t.jenis_mutasi == 'TRANSFER' %}
+                      <a class="btn btn-xs" href="{% url 'bridge:bku_transfer_ubah' t.pk %}">Ubah</a>
+                    {% elif t.jenis_mutasi == 'DANA_PUSAT' %}
+                      <a class="btn btn-xs" href="{% url 'bridge:bku_terima_ubah' t.pk %}">Ubah</a>
+                    {% elif t.jenis_mutasi == 'SETORAN' %}
+                      <a class="btn btn-xs" href="{% url 'bridge:bku_setoran_ubah' t.pk %}">Ubah</a>
+                    {% else %}
+                      <a class="btn btn-xs" href="{% url 'bridge:transaksi_ubah' t.pk %}?next={{ request.get_full_path|urlencode }}">Ubah</a>
+                    {% endif %}
+                  {% endif %}
+                  {% if t.jenis_mutasi == 'BELANJA' and t.kode_bku == 'BPU' and t.kelompok %}
+                    {% if not boleh_ubah %}
+                      <a class="btn btn-xs btn-ghost" href="{% url 'bridge:cetak_preview' %}?ids={{ t.pk }}" target="_blank" rel="noopener">BEND26</a>
+                    {% endif %}
+                  {% endif %}
+                  {% if boleh_ubah %}
+                    {% if t.asal == 'LOKAL' or t.jenis_mutasi == 'BELANJA' and t.kode_bku == 'BPU' and t.kelompok %}
+                      <details class="kebab">
+                        <summary class="btn btn-xs" title="Aksi lain" aria-label="Aksi lain">⋯</summary>
+                        <div class="kebab-menu">
+                          {% if t.jenis_mutasi == 'BELANJA' and t.kode_bku == 'BPU' and t.kelompok %}
+                            <a class="kebab-item" href="{% url 'bridge:cetak_preview' %}?ids={{ t.pk }}" target="_blank" rel="noopener">Cetak BEND26</a>
+                          {% endif %}
+                          {% if t.asal == 'LOKAL' %}
+                            <form method="post" action="{% url 'bridge:transaksi_hapus' t.pk %}"
+                                  onsubmit="return confirm('Hapus BKU ini{% if t.jenis_mutasi == 'TRANSFER' %} (termasuk pasangannya){% endif %}? Bila bulannya sudah ditutup, bulan tersebut dibuka kembali.')">
+                              {% csrf_token %}
+                              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                              <button class="kebab-item danger" type="submit">Hapus</button>
+                            </form>
+                          {% endif %}
+                        </div>
+                      </details>
+                    {% endif %}
+                  {% endif %}
+                </td>
+              </tr>
+              {% endwith %}
+            {% empty %}
+              {% if tab_pos == 'semua' %}
+                <tr>
+                  <td colspan="8" class="empty">
+                    <div class="empty-title">Belum ada transaksi pada bulan ini.</div>
+                    {% if bisa_entri %}
+                      <div class="empty-cta">
+                        <a class="btn btn-sm" href="{% url 'bridge:bku_tambah' tahun bulan 'belanja' %}?sumber={{ sumber_id }}">+ Belanja (BPU)</a>
+                      </div>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% else %}
+                <tr><td colspan="8" class="empty">Tidak ada transaksi {% if tab_pos == 'bank' %}Bank / Non Tunai{% else %}Kas Tunai{% endif %} pada bulan ini.</td></tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colspan="3">Jumlah {% if tab_pos == 'bank' %}— Bank / Non Tunai{% elif tab_pos == 'tunai' %}— Kas Tunai{% endif %}</th>
+              <th class="num">{{ total_penerimaan_tampil|rupiah }}</th>
+              <th class="num">{{ total_pengeluaran_tampil|rupiah }}</th>
+              <th class="num">{{ saldo_tampil|rupiah }}</th>
+              <th colspan="2"></th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% if ledger.ada_awal %}
+  <div class="card close-card" id="penutupan" style="margin-bottom:16px">
+    <div class="card-head">
+      <div>
+        <div class="title">Tutup Buku {{ nama_bulan }} {{ tahun }}</div>
+        <div class="sub">Snapshot saldo akhir disimpan, bulan berikutnya memakai saldo awal otomatis.</div>
+      </div>
+      {% if penutupan %}<span class="badge badge-muted">Sudah ditutup</span>
+      {% elif bulan_buka %}<span class="badge badge-warn">Belum ditutup</span>{% endif %}
+    </div>
+    <div class="card-body">
+      <div class="grid cols-3">
+        <div class="stat">
+          <div class="label">Saldo Bank / Non Tunai</div>
+          <div class="value">Rp {{ ledger.saldo_bank|rupiah }}</div>
+        </div>
+        <div class="stat">
+          <div class="label">Saldo Kas Tunai</div>
+          <div class="value">Rp {{ ledger.saldo_tunai|rupiah }}</div>
+        </div>
+        <div class="stat primary">
+          <div class="label">Jumlah Saldo Buku Kas Umum</div>
+          <div class="value">Rp {{ ledger.saldo_akhir|rupiah }}</div>
+        </div>
+      </div>
+      {% if penutupan %}
+        <div class="note note-ok" style="margin-top:12px">
+          Buku kas bulan ini sudah ditutup pada <strong>{{ penutupan.tanggal_tutup|date:"d F Y" }}</strong>
+          oleh {{ penutupan.ditutup_oleh.get_full_name|default:penutupan.ditutup_oleh.username|default:"—" }}.
+          Penandatangan: Kepala Sekolah <strong>{{ penutupan.nama_kepsek|default:"—" }}</strong>
+          {% if penutupan.nip_kepsek %}(NIP {{ penutupan.nip_kepsek }}){% endif %},
+          Bendahara <strong>{{ penutupan.nama_bendahara|default:"—" }}</strong>
+          {% if penutupan.nip_bendahara %}(NIP {{ penutupan.nip_bendahara }}){% endif %}.
+        </div>
+        <div class="row mt-8">
+          <a class="btn btn-primary" href="{% url 'bridge:bku_cetak' tahun bulan %}?sumber={{ sumber_id }}">Cetak BKU</a>
+          {% if bulan_berikut and bulan_berikut.status == 'BUKA' %}
+            <a class="btn" href="{% url 'bridge:bku_bulanan' tahun bulan_berikut.bulan %}?sumber={{ sumber_id }}">Lanjut ke {{ bulan_berikut.nama_bulan }} {{ tahun }}</a>
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if boleh_ubah %}
+        <div class="row mt-8" style="gap:8px; align-items:center">
+          {% if bulan_buka %}
+            {% if ledger.saldo_negatif %}
+              <span class="badge badge-danger">Tidak dapat ditutup: saldo Bank/Tunai masih minus</span>
+            {% else %}
+              <button class="btn btn-primary" type="button" data-open-dialog="tutup-dialog">Tutup Buku {{ nama_bulan }} {{ tahun }}</button>
+              {% if bulan == 12 %}
+                <span class="tiny muted">Menutup Desember berarti menutup BKU selama setahun.</span>
+              {% endif %}
+            {% endif %}
+          {% elif periode.status == 'TUTUP' %}
+            {% if penutupan %}
+              <form method="post" action="{% url 'bridge:bku_buka' tahun bulan %}"
+                    onsubmit="return confirm('Buka kembali {{ nama_bulan }} {{ tahun }}? Bulan lain yang sedang aktif akan dinonaktifkan dan snapshot penutupan bulan ini/bulan sesudahnya dihapus.')">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn" type="submit">Buka Kembali {{ nama_bulan }} {{ tahun }}</button>
+              </form>
+            {% else %}
+              <span class="badge badge-warn">Tidak dapat dibuka langsung — tutup buku bulan sebelumnya terlebih dahulu</span>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+{% endif %}
+
+{% if form_transfer %}
+  {% include "bridge/_modal_transfer.html" %}
+{% endif %}
+{% if boleh_ubah and bulan_buka and ledger and ledger.ada_awal and not ledger.saldo_negatif %}
+<dialog id="tutup-dialog" class="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="title">Tutup Buku {{ nama_bulan }} {{ tahun }}?</div>
+        <div class="sub">Pastikan seluruh transaksi bulan ini sudah benar sebelum ditutup.</div>
+      </div>
+      <button class="modal-x" type="button" data-close-dialog aria-label="Tutup">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-summary">
+        <div><span>Saldo Bank / Non Tunai</span><strong>Rp {{ ledger.saldo_bank|rupiah }}</strong></div>
+        <div><span>Saldo Kas Tunai</span><strong>Rp {{ ledger.saldo_tunai|rupiah }}</strong></div>
+        <div><span>Jumlah Saldo Buku Kas Umum</span><strong>Rp {{ ledger.saldo_akhir|rupiah }}</strong></div>
+      </div>
+      <div class="note mt-8">
+        Snapshot saldo disimpan. {% if bulan < 12 and bulan_berikut %}Bulan <strong>{{ bulan_berikut.nama_bulan }} {{ tahun }}</strong> akan aktif dengan saldo awal otomatis.{% elif bulan == 12 %}Desember adalah bulan terakhir; menutupnya berarti menutup BKU selama setahun.{% else %}Tidak ada bulan berikutnya pada tahun ini.{% endif %}
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close-dialog>Tutup</button>
+      <form method="post" action="{% url 'bridge:bku_tutup' tahun bulan %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-primary" type="submit">Tutup Buku Sekarang</button>
+      </form>
+    </div>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'bridge/bku-ui.js' %}"></script>
+{% endblock %}

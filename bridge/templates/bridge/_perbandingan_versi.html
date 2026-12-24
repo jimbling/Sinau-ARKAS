@@ -1,0 +1,228 @@
+{% load bridge_extras %}
+<div class="card mt-16">
+  <div class="card-head">
+    <div>
+      <div class="title">Perbandingan Versi: {{ p.lama_label }} &rarr; {{ p.baru_label }}</div>
+      <div class="sub">
+        {% if p.jenis_versi == "PERUBAHAN" %}PERUBAHAN boleh mengubah pagu lintas kelompok; realisasi lama tetap tercatat. Perubahan biasanya baru muncul sekitar September setelah AWAL disahkan Dinas.
+        {% elif p.jenis_versi == "PERGESERAN" %}PERGESERAN seharusnya tidak mengubah pagu kelompok; hanya item/bulan belanja yang bergeser. Pergeseran boleh berulang kali setelah AWAL disahkan; bila label menyebut "dari Perubahan", pergeseran dilakukan di atas RKAS hasil Perubahan.
+        {% else %}Perbandingan isi versi anggaran.{% endif %}
+      </div>
+    </div>
+    <div class="row">
+      <span class="badge {{ p.status_aktif_kelas|default:'badge-muted' }}">{{ p.status_aktif_label }}</span>
+      {% if p.is_approve_baru %}
+        <span class="badge badge-ok">Disahkan</span>
+      {% else %}
+        <span class="badge badge-warn">Belum disahkan{% if p.mode_uji_coba %} &middot; uji coba{% endif %}</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-body">
+    {% for w in p.peringatan %}
+      <div class="note note-warn mb-8"><strong>Perlu dicek:</strong> {{ w }}</div>
+    {% endfor %}
+    {% for c in p.catatan %}
+      <div class="note mb-8"><strong>Catatan:</strong> {{ c }}</div>
+    {% endfor %}
+
+    <div class="grid cols-2">
+      <div>
+        <h3 class="mb-8">Pagu per Kelompok Belanja</h3>
+        <div class="table-wrap">
+          <table class="table compact">
+            <thead><tr><th>Kelompok</th><th class="num">Versi Induk</th><th class="num">Versi Ini</th><th class="num">Selisih</th></tr></thead>
+            <tbody>
+              {% for r in p.pagu_baris %}
+                <tr>
+                  <td>{{ r.nama }}</td>
+                  <td class="num">{{ r.lama|rupiah }}</td>
+                  <td class="num">{{ r.baru|rupiah }}</td>
+                  <td class="num">
+                    {% if r.delta > 0 %}<span class="text-ok">+{{ r.delta|rupiah }}</span>
+                    {% elif r.delta < 0 %}<span class="text-danger">{{ r.delta|rupiah }}</span>
+                    {% else %}<span class="muted">0</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>TOTAL</td>
+                <td class="num">{{ p.total_lama|rupiah }}</td>
+                <td class="num">{{ p.total_baru|rupiah }}</td>
+                <td class="num">
+                  {% if p.total_delta > 0 %}<span class="text-ok">+{{ p.total_delta|rupiah }}</span>
+                  {% elif p.total_delta < 0 %}<span class="text-danger">{{ p.total_delta|rupiah }}</span>
+                  {% else %}<span class="muted">0</span>{% endif %}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="mb-8">Ringkasan Perubahan Item RAPBS</h3>
+        <div class="grid cols-4 mb-8">
+          <div class="stat"><div class="label">Tetap</div><div class="value">{{ p.jumlah_item.tetap }}</div></div>
+          <div class="stat"><div class="label">Berubah</div><div class="value">{{ p.jumlah_item.berubah }}</div></div>
+          <div class="stat"><div class="label">Baru</div><div class="value">{{ p.jumlah_item.baru }}</div></div>
+          <div class="stat"><div class="label">Dihapus</div><div class="value">{{ p.jumlah_item.dihapus }}</div></div>
+        </div>
+        <div class="small muted">
+          Item dicocokkan memakai kunci <strong>bulan anggaran + kode rekening + uraian + satuan</strong>
+          (bukan ID RAPBS ARKAS), lalu volume/harga/jumlah dibandingkan.
+          Transaksi realisasi dipadankan memakai kunci <strong>bulan RAPBS + kode rekening</strong>.
+        </div>
+      </div>
+    </div>
+
+    {% if p.kode_berubah %}
+      <details class="diff mt-16"{% if p.kode_berubah|length <= 25 %} open{% endif %}>
+        <summary>Nominal RAPBS yang berubah per bulan + kode rekening ({{ p.kode_berubah|length }} baris)</summary>
+        <div class="table-wrap mt-8">
+          <table class="table compact">
+            <thead><tr><th>Bulan</th><th>Kode Rekening</th><th>Uraian</th><th class="num">Induk</th><th class="num">Versi Ini</th><th class="num">Selisih</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for r in p.kode_berubah %}
+                <tr>
+                  <td class="nowrap">{{ r.bulan_nama }}</td>
+                  <td class="mono nowrap">{{ r.kode_rekening }}</td>
+                  <td>{{ r.uraian }}</td>
+                  <td class="num">{{ r.lama|rupiah }}</td>
+                  <td class="num">{{ r.baru|rupiah }}</td>
+                  <td class="num">{% if r.delta > 0 %}+{% endif %}{{ r.delta|rupiah }}</td>
+                  <td>
+                    {% if r.status == "baru" %}<span class="badge badge-ok">Baru</span>
+                    {% elif r.status == "dihapus" %}<span class="badge badge-danger">Dihapus</span>
+                    {% else %}<span class="badge badge-warn">Berubah</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    {% endif %}
+
+    {% if p.item_berubah or p.item_baru or p.item_dihapus %}
+      <details class="diff mt-12">
+        <summary>Detail item berubah / baru / dihapus ({{ p.item_berubah|length }} berubah, {{ p.item_baru|length }} baru, {{ p.item_dihapus|length }} dihapus)</summary>
+        <div class="table-wrap mt-8">
+          <table class="table compact">
+            <thead><tr><th>Status</th><th>Bulan</th><th>Kode Rekening</th><th>Uraian</th><th>Detail Versi Induk</th><th>Detail Versi Ini</th></tr></thead>
+            <tbody>
+              {% for r in p.item_berubah %}
+                <tr>
+                  <td><span class="badge badge-warn">Berubah</span></td>
+                  <td class="nowrap">{{ r.bulan_nama }}</td>
+                  <td class="mono nowrap">{{ r.kode_rekening }}</td>
+                  <td>{{ r.uraian }}</td>
+                  <td class="small">{{ r.lama_teks|default:"&mdash;" }}</td>
+                  <td class="small">{{ r.baru_teks|default:"&mdash;" }}</td>
+                </tr>
+              {% endfor %}
+              {% for r in p.item_baru %}
+                <tr>
+                  <td><span class="badge badge-ok">Baru</span></td>
+                  <td class="nowrap">{{ r.bulan_nama }}</td>
+                  <td class="mono nowrap">{{ r.kode_rekening }}</td>
+                  <td>{{ r.uraian }}</td>
+                  <td class="small muted">&mdash;</td>
+                  <td class="small">{{ r.baru_teks|default:"&mdash;" }}</td>
+                </tr>
+              {% endfor %}
+              {% for r in p.item_dihapus %}
+                <tr>
+                  <td><span class="badge badge-danger">Dihapus</span></td>
+                  <td class="nowrap">{{ r.bulan_nama }}</td>
+                  <td class="mono nowrap">{{ r.kode_rekening }}</td>
+                  <td>{{ r.uraian }}</td>
+                  <td class="small">{{ r.lama_teks|default:"&mdash;" }}</td>
+                  <td class="small muted">&mdash;</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    {% endif %}
+
+    {% if p.dampak and p.dampak.ada %}
+      <h3 class="mt-16 mb-8">Dampak ke Realisasi Berjalan {{ p.dampak.tahun }}{% if p.dampak.sumber_nama %} &middot; {{ p.dampak.sumber_nama }}{% endif %}</h3>
+      <div class="table-wrap">
+        <table class="table compact">
+          <thead><tr><th>Kelompok</th><th class="num">Pagu Versi Baru</th><th class="num">Realisasi Berjalan</th><th class="num">Sisa</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for b in p.dampak.baris %}
+              <tr>
+                <td>{{ b.nama }}</td>
+                <td class="num">{{ b.pagu|rupiah }}</td>
+                <td class="num">{{ b.realisasi|rupiah }}</td>
+                <td class="num {% if b.sisa < 0 %}text-danger{% endif %}">{{ b.sisa|rupiah }}</td>
+                <td>
+                  {% if b.melebihi %}<span class="badge badge-danger">Pagu &lt; realisasi</span>
+                  {% elif b.realisasi > 0 %}<span class="badge badge-ok">Aman</span>
+                  {% else %}<span class="badge badge-muted">Belum ada realisasi</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>TOTAL</td>
+              <td class="num">{{ p.dampak.total_pagu|rupiah }}</td>
+              <td class="num">{{ p.dampak.total_realisasi|rupiah }}</td>
+              <td class="num {% if p.dampak.total_sisa < 0 %}text-danger{% endif %}">{{ p.dampak.total_sisa|rupiah }}</td>
+              <td>{% if p.dampak.ada_melebihi %}<span class="badge badge-danger">Ada yang melebihi</span>{% else %}<span class="badge badge-ok">Cukup</span>{% endif %}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {% if p.dampak.item_kurang %}
+        <h4 class="mt-12 mb-8">Anggaran induk versi baru lebih kecil dari realisasi berjalan</h4>
+        <div class="table-wrap">
+          <table class="table compact">
+            <thead><tr><th>Bulan</th><th>Kode Rekening</th><th>Uraian</th><th class="num">Anggaran Baru</th><th class="num">Realisasi Berjalan</th><th class="num">Kekurangan</th></tr></thead>
+            <tbody>
+              {% for b in p.dampak.item_kurang %}
+                <tr>
+                  <td class="nowrap">{{ b.bulan_nama }}</td>
+                  <td class="mono nowrap">{{ b.kode_rekening }}</td>
+                  <td>{{ b.uraian }}</td>
+                  <td class="num">{{ b.anggaran_baru|rupiah }}</td>
+                  <td class="num">{{ b.realisasi|rupiah }}</td>
+                  <td class="num text-danger">{{ b.kekurangan|rupiah }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if p.dampak.transaksi_tanpa_padanan %}
+        <h4 class="mt-12 mb-8">Transaksi realisasi yang belum menemukan padanan RAPBS di versi baru ({{ p.dampak.transaksi_tanpa_padanan|length }})</h4>
+        <div class="table-wrap">
+          <table class="table compact">
+            <thead><tr><th>Tanggal</th><th>No. Bukti</th><th>Sumber</th><th>Bulan RAPBS</th><th>Kode Rekening</th><th>Uraian</th><th class="num">Nilai</th></tr></thead>
+            <tbody>
+              {% for t in p.dampak.transaksi_tanpa_padanan %}
+                <tr>
+                  <td class="nowrap">{{ t.tanggal }}</td>
+                  <td>{{ t.no_bukti }}</td>
+                  <td>{{ t.asal_label }}</td>
+                  <td class="nowrap">{{ t.bulan_nama }}</td>
+                  <td class="mono nowrap">{{ t.kode_rekening }}</td>
+                  <td>{{ t.uraian }}</td>
+                  <td class="num">{{ t.saldo|rupiah }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>

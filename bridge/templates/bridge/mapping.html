@@ -1,0 +1,83 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Mapping Kode Rekening{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div><div class="title">Aturan Pemetaan 7 Kelompok Belanja (mengikuti SQL resmi ARKAS)</div></div>
+  </div>
+  <div class="card-body">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>#</th><th>Kelompok</th><th>Aturan kode rekening</th></tr></thead>
+        <tbody>
+          {% for kode, nama, urutan, aturan in aturan %}
+            <tr><td class="muted">{{ urutan }}</td><td><strong>{{ nama }}</strong></td><td><code>{{ aturan }}</code></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="note mt-12">
+      Override manual di bawah mengubah pemetaan <strong>satu kode rekening</strong> untuk seluruh transaksi &amp; tahun.
+      Perubahan mapping divalidasi terhadap pagu kelompok (row lock + hard-block): bila realisasi kelompok tujuan menjadi melebihi pagu, perubahan ditolak.
+      Sinkronisasi ARKAS berikutnya tetap menghormati override ini.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div><div class="title">Kode Rekening Terpakai ({{ baris|length }})</div><div class="sub">Berasal dari transaksi BKU dan RAPBS versi terkini.</div></div>
+    <form method="get" class="row" style="margin:0">
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Cari kode / uraian…" style="width:240px">
+      <button class="btn btn-sm" type="submit">Cari</button>
+    </form>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr><th>Kode Rekening</th><th>Uraian Contoh</th><th>Aturan Otomatis</th><th>Kelompok Aktif</th><th class="num">Transaksi</th><th class="num">Total Saldo</th><th style="min-width:280px">Override Manual</th></tr>
+        </thead>
+        <tbody>
+          {% for b in baris %}
+            <tr>
+              <td class="mono nowrap"><strong>{{ b.kode }}</strong></td>
+              <td style="min-width:200px">{{ b.nama|default:"—" }}</td>
+              <td class="nowrap">
+                {% if b.auto_kode %}<span class="badge badge-muted">{{ b.auto_nama }}</span>{% else %}<span class="badge badge-danger">Tidak terpetakan</span>{% endif %}
+              </td>
+              <td class="nowrap">
+                {% if b.aktif == "Tidak terpetakan" %}<span class="badge badge-danger">Tidak terpetakan</span>{% else %}<span class="badge badge-primary">{{ b.aktif }}</span>{% endif %}
+                {% if b.override %}<span class="badge badge-warn" title="Diubah manual">override</span>{% endif %}
+              </td>
+              <td class="num">{{ b.jumlah }}{% if not b.di_realisasi and b.jumlah %} <span class="tiny muted">(tidak dihitung)</span>{% endif %}</td>
+              <td class="num">{{ b.total|rupiah }}</td>
+              <td>
+                {% if boleh_ubah %}
+                  <form method="post" class="row" style="margin:0;flex-wrap:nowrap">
+                    {% csrf_token %}
+                    <input type="hidden" name="kode" value="{{ b.kode }}">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <select name="kelompok" class="input" style="min-width:170px">
+                      {% for k in kelompok_list %}<option value="{{ k.id }}" {% if b.override and b.override.kelompok_id == k.id %}selected{% endif %}>{{ k.nama }}</option>{% endfor %}
+                    </select>
+                    <button class="btn btn-xs btn-primary" type="submit" name="aksi" value="ubah">Simpan</button>
+                    {% if b.override %}
+                      <button class="btn btn-xs btn-danger" type="submit" name="aksi" value="hapus" onclick="return confirm('Hapus override mapping {{ b.kode }}?')">Hapus</button>
+                    {% endif %}
+                  </form>
+                {% else %}
+                  {% if b.override %}Override oleh {% firstof b.override.diubah_oleh.get_full_name b.override.diubah_oleh.username "—" %}{% else %}—{% endif %}
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="empty">Tidak ada kode rekening yang cocok. Lakukan sinkronisasi ARKAS terlebih dahulu.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

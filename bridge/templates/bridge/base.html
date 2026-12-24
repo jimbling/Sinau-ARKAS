@@ -1,0 +1,197 @@
+{% load static %}<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{{ judul|default:"ARKAS Bridge" }}{% endblock %} · ARKAS Bridge</title>
+  <link rel="icon" href="data:,">
+  <script>
+    (function () {
+      try {
+        var k = "arkas-bridge-theme";
+        var t = localStorage.getItem(k);
+        if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+        if (localStorage.getItem("arkas-bridge-sidebar") === "mini") {
+          document.documentElement.classList.add("sidebar-mini");
+        }
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'bridge/app.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 12h5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+</svg>
+
+<div class="scroll-progress no-print" aria-hidden="true"><span data-scroll-progress></span></div>
+
+{% with url_name=request.resolver_match.url_name %}
+<div class="layout">
+  <aside class="sidebar no-print" id="sidebar" aria-label="Navigasi utama">
+    <div class="sidebar-head">
+      <a class="brand" href="{% url 'bridge:dashboard' %}" aria-label="ARKAS Bridge — Dashboard">
+        <span class="logo">
+          <span class="mark" aria-hidden="true">A</span>
+          <span class="brand-text">
+            <span class="brand-name">ARKAS Bridge</span>
+            <span class="brand-sub">{% if profil_sekolah and profil_sekolah.nama %}{{ profil_sekolah.nama }}{% else %}Jembatan data ARKAS{% endif %}</span>
+          </span>
+        </span>
+      </a>
+      <button class="icon-btn mobile-close" type="button" data-close-nav aria-label="Tutup menu">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+
+    {% firstof request.user.get_full_name request.user.username as nama_pengguna %}
+    <div class="profile-card">
+      <span class="avatar" aria-hidden="true">{{ nama_pengguna|slice:":2"|upper }}</span>
+      <span class="profile-text">
+        <span class="user-name" title="{{ nama_pengguna }}">{{ nama_pengguna }}</span>
+        <span class="user-role">{% if request.user.is_superuser %}Administrator{% elif boleh_ubah %}Bendahara{% else %}Pimpinan (lihat saja){% endif %}</span>
+      </span>
+    </div>
+
+    <nav class="nav" aria-label="Menu aplikasi">
+      <div class="nav-group">Pemantauan</div>
+      <a href="{% url 'bridge:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dashboard"></use></svg>
+        <span class="nav-label">Dashboard</span>
+      </a>
+      <a href="{% url 'bridge:sinkron' %}" class="{% if url_name == 'sinkron' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sync"></use></svg>
+        <span class="nav-label">Sinkronisasi ARKAS</span>
+      </a>
+
+      <div class="nav-group">Anggaran</div>
+      <a href="{% url 'bridge:pagu_list' %}" class="{% if url_name == 'pagu_list' or url_name == 'pagu_detail' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-layers"></use></svg>
+        <span class="nav-label">Pagu &amp; Versi</span>
+      </a>
+      <a href="{% url 'bridge:bku_workspace' %}" class="{% if url_name == 'bku_workspace' or url_name == 'bku_bulanan' or url_name == 'bku_tambah' or url_name == 'bku_terima_ubah' or url_name == 'bku_transfer_ubah' or url_name == 'bku_setoran_ubah' or url_name == 'bku_cetak' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-book"></use></svg>
+        <span class="nav-label">Penatausahaan</span>
+      </a>
+      <a href="{% url 'bridge:transaksi_list' %}" class="{% if url_name == 'transaksi_list' or url_name == 'transaksi_form' or url_name == 'transaksi_baru' or url_name == 'transaksi_ubah' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"></use></svg>
+        <span class="nav-label">Rekapitulasi</span>
+      </a>
+      <a href="{% url 'bridge:mapping_list' %}" class="{% if url_name == 'mapping_list' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"></use></svg>
+        <span class="nav-label">Mapping Rekening</span>
+      </a>
+
+      <div class="nav-group">Cetak &amp; Kendali</div>
+      <a href="{% url 'bridge:cetak_pilih' %}" class="{% if url_name == 'cetak_pilih' or url_name == 'cetak_preview' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-print"></use></svg>
+        <span class="nav-label">Cetak BEND26</span>
+      </a>
+      <a href="{% url 'bridge:anomali_list' %}" class="{% if url_name == 'anomali_list' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"></use></svg>
+        <span class="nav-label">Anomali Impor</span>
+      </a>
+      <a href="{% url 'bridge:audit_list' %}" class="{% if url_name == 'audit_list' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-history"></use></svg>
+        <span class="nav-label">Audit Log</span>
+      </a>
+      <a href="{% url 'bridge:pengaturan' %}" class="{% if url_name == 'pengaturan' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg>
+        <span class="nav-label">Pengaturan</span>
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <button class="theme-switch" type="button" role="switch" aria-checked="false" data-theme-toggle aria-label="Ubah mode terang atau gelap">
+        <span class="theme-switch-label">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"></use></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <span>Mode Gelap</span>
+        </span>
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+      </button>
+      <div class="side-actions">
+        <form method="post" action="{% url 'bridge:logout' %}" style="margin:0;flex:1;min-width:0">
+          {% csrf_token %}
+          <button type="submit" class="side-logout" title="Keluar">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-logout"></use></svg>
+            <span>Keluar</span>
+          </button>
+        </form>
+        <button class="icon-btn collapse-btn" type="button" data-sidebar-collapse aria-label="Perkecil atau perbesar sidebar" title="Perkecil / perbesar sidebar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-panel"></use></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="nav-backdrop no-print" data-close-nav aria-hidden="true"></div>
+
+  <div class="main">
+    <header class="topbar no-print">
+      <div class="topbar-left">
+        <button class="icon-btn menu-toggle" type="button" data-open-nav aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-menu"></use></svg>
+        </button>
+        <div>
+          <div class="crumb">
+            <svg class="icon crumb-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dashboard"></use></svg>
+            <span>ARKAS Bridge{% if judul %} / {{ judul }}{% endif %}</span>
+          </div>
+          <h1>{% block heading %}{{ judul|default:"Dashboard" }}{% endblock %}</h1>
+        </div>
+      </div>
+      <div class="actions">{% block topbar_actions %}{% endblock %}</div>
+    </header>
+    <main class="content">
+      {% if messages %}
+        <ul class="messages">
+          {% for message in messages %}<li class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="foot no-print">
+      ARKAS Bridge v{{ app_versi }} · Aplikasi hanya membaca data ARKAS (read-only) dan tidak pernah menulis ke database/folder ARKAS.
+    </footer>
+  </div>
+</div>
+{% endwith %}
+
+<button class="back-to-top no-print" type="button" data-back-to-top aria-label="Kembali ke atas" title="Kembali ke atas">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow-up"></use></svg>
+</button>
+
+<script src="{% static 'bridge/app-ui.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

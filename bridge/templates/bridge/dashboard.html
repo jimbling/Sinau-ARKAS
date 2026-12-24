@@ -1,0 +1,277 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% if not tahun_tersedia %}
+  <div class="card dash-empty">
+    <div class="card-body empty">
+      <span class="empty-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-sync"></use></svg></span>
+      <h2 class="mb-8">Belum ada data anggaran di database lokal</h2>
+      <p class="muted">Klik tombol di bawah untuk membaca database ARKAS (read-only) dan mengimpor data anggaran &amp; transaksi.</p>
+      <a class="btn btn-primary" href="{% url 'bridge:sinkron' %}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sync"></use></svg>
+        Buka halaman Sinkronisasi
+      </a>
+    </div>
+  </div>
+{% else %}
+  <div class="card dash-hero">
+    <div class="dash-hero-grid">
+      <div class="dash-hero-copy">
+        <div class="dash-eyebrow">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-calendar"></use></svg>
+          Dashboard &middot; Tahun Anggaran {{ tahun }}
+        </div>
+        {% firstof request.user.get_full_name request.user.username as nama_pengguna %}
+        <h2 class="dash-greeting">Selamat datang, {{ nama_pengguna }}</h2>
+        <p class="dash-lead">
+          Pantau pagu, realisasi, dan sinkronisasi data ARKAS dalam satu tampilan.
+          Semua angka dihitung dari data lokal yang aman dibaca dari ARKAS.
+        </p>
+        <div class="dash-meta">
+          {% for v in rekap.versi %}
+            <span class="badge {% if v.is_approve %}badge-ok{% else %}badge-warn{% endif %}" title="{{ v.label_versi }} · rev {{ v.is_revisi }}">
+              {% if v.is_approve %}<svg class="icon icon-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"></use></svg>{% endif %}
+              {{ v.nama_sumber_dana }}: {{ v.label_versi }}{% if not v.is_approve %} &middot; belum disahkan{% endif %}
+            </span>
+          {% empty %}
+            <span class="badge badge-muted">Belum ada versi aktif</span>
+          {% endfor %}
+          {% if sumber_id %}<span class="badge badge-info">1 sumber dana dipilih</span>{% endif %}
+        </div>
+      </div>
+
+      <div class="dash-filter">
+        <div class="dash-filter-title">Filter data</div>
+        <form method="get" class="filter-bar">
+          <div class="field">
+            <label for="f-tahun">Tahun anggaran</label>
+            <select name="tahun" id="f-tahun" class="input" onchange="this.form.submit()">
+              {% for th in tahun_tersedia %}<option value="{{ th }}" {% if th == tahun %}selected{% endif %}>{{ th }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-sumber">Sumber dana</label>
+            <select name="sumber" id="f-sumber" class="input" onchange="this.form.submit()">
+              <option value="">Semua sumber dana</option>
+              {% for s in sumber_tersedia %}<option value="{{ s.id }}" {% if s.id == sumber_id %}selected{% endif %}>{{ s.nama }}</option>{% endfor %}
+            </select>
+          </div>
+          <noscript><button class="btn btn-primary btn-sm" type="submit">Terapkan</button></noscript>
+        </form>
+        <div class="dash-filter-actions">
+          <a class="btn btn-primary btn-sm" href="{% url 'bridge:sinkron' %}">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sync"></use></svg>
+            Sinkronisasi
+          </a>
+          <a class="btn btn-sm" href="{% url 'bridge:cetak_pilih' %}?tahun={{ tahun }}{% if sumber_id %}&amp;sumber={{ sumber_id }}{% endif %}">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-print"></use></svg>
+            Cetak BEND26
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if rekap.ada_melebihi %}
+    <div class="alert alert-error mb-16">
+      <strong>Perhatian:</strong> ada kelompok belanja yang realisasinya melebihi pagu pada tahun {{ tahun }}.
+      Aplikasi tidak mengubah data ARKAS; periksa kembali penandaan versi &amp; anomali di halaman Pagu &amp; Versi.
+    </div>
+  {% endif %}
+
+  <div class="grid cols-4 mb-16">
+    <div class="stat primary stat-card">
+      <span class="stat-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-layers"></use></svg></span>
+      <div class="stat-body">
+        <div class="label">Total Pagu Anggaran</div>
+        <div class="value">Rp {{ rekap.total_pagu|rupiah }}</div>
+        <div class="hint">{{ rekap.versi|length }} versi aktif &middot; tahun {{ tahun }}{% if sumber_id %} &middot; 1 sumber dana{% endif %}</div>
+      </div>
+    </div>
+    <div class="stat stat-card">
+      <span class="stat-ico ok" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-trend"></use></svg></span>
+      <div class="stat-body">
+        <div class="label">Realisasi (BNU + BPU)</div>
+        <div class="value">Rp {{ rekap.total_realisasi|rupiah }}</div>
+        <div class="hint">{{ rekap.persen_total|persen }}% dari total pagu</div>
+      </div>
+    </div>
+    <div class="stat stat-card {% if rekap.total_sisa < 0 %}danger{% endif %}">
+      <span class="stat-ico info" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-wallet"></use></svg></span>
+      <div class="stat-body">
+        <div class="label">Sisa Pagu</div>
+        <div class="value">Rp {{ rekap.total_sisa|rupiah }}</div>
+        <div class="hint">Pagu anggaran &minus; realisasi</div>
+      </div>
+    </div>
+    <div class="stat stat-card">
+      <span class="stat-ico purple" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-file"></use></svg></span>
+      <div class="stat-body">
+        <div class="label">Transaksi Tersimpan</div>
+        <div class="value">{{ jumlah_transaksi|stringformat:"d" }}</div>
+        <div class="hint">Transaksi ARKAS &amp; lokal yang aktif</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dash-quick">
+    <a class="quick-tile" href="{% url 'bridge:bku_workspace' %}">
+      <span class="quick-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-book"></use></svg></span>
+      <span class="quick-text"><span class="quick-title">Penatausahaan</span><span class="quick-sub">Buku kas bulanan &amp; pajak</span></span>
+      <svg class="icon quick-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </a>
+    <a class="quick-tile" href="{% url 'bridge:transaksi_list' %}?tahun={{ tahun }}{% if sumber_id %}&amp;sumber={{ sumber_id }}{% endif %}">
+      <span class="quick-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chart"></use></svg></span>
+      <span class="quick-text"><span class="quick-title">Rekapitulasi</span><span class="quick-sub">7 pagu &amp; rincian belanja</span></span>
+      <svg class="icon quick-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </a>
+    <a class="quick-tile" href="{% url 'bridge:pagu_list' %}?tahun={{ tahun }}">
+      <span class="quick-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-layers"></use></svg></span>
+      <span class="quick-text"><span class="quick-title">Pagu &amp; Versi</span><span class="quick-sub">AWAL, pergeseran, perubahan</span></span>
+      <svg class="icon quick-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </a>
+    <a class="quick-tile" href="{% url 'bridge:cetak_pilih' %}?tahun={{ tahun }}{% if sumber_id %}&amp;sumber={{ sumber_id }}{% endif %}">
+      <span class="quick-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-print"></use></svg></span>
+      <span class="quick-text"><span class="quick-title">Cetak BEND26</span><span class="quick-sub">Bukti pengeluaran kas</span></span>
+      <svg class="icon quick-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title title-row">
+          <span class="title-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-chart"></use></svg></span>
+          Rekap Pagu Anggaran vs Realisasi per Kelompok — Tahun {{ tahun }}
+        </div>
+        <div class="sub">
+          {% if sumber_id %}Difilter untuk satu sumber dana.{% else %}Gabungan seluruh sumber dana.{% endif %}
+          Realisasi = transaksi BNU/BPU yang dipetakan ke 7 kelompok belanja.
+        </div>
+      </div>
+      <div class="row">
+        <span class="badge badge-muted">Total {{ rekap.baris|length }} kelompok</span>
+      </div>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th style="width:34px">#</th>
+              <th>Kelompok Belanja</th>
+              <th class="num">Pagu Anggaran</th>
+              <th class="num">Realisasi</th>
+              <th class="num">Sisa / (Lebih)</th>
+              <th style="min-width:170px">Serapan</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in rekap.baris %}
+              <tr>
+                <td class="muted">{{ forloop.counter }}</td>
+                <td>
+                  <div class="kel-name">{{ b.kelompok.nama }}</div>
+                  <div class="kel-code">kode {{ b.kelompok.kode_rentang }}</div>
+                </td>
+                <td class="num">{{ b.pagu|rupiah }}</td>
+                <td class="num">{{ b.realisasi|rupiah }}</td>
+                <td class="num {% if b.sisa < 0 %}badge-danger{% endif %}" style="font-weight:600">{% if b.sisa < 0 %}({{ b.sisa|rupiah }}){% else %}{{ b.sisa|rupiah }}{% endif %}</td>
+                <td>
+                  <div class="row gap-8" style="flex-wrap:nowrap">
+                    <div class="bar grow {% if b.status == 'melebihi' %}danger{% elif b.persen >= 80 %}warn{% else %}ok{% endif %}"><span style="width: {% if b.persen > 100 %}100{% else %}{{ b.persen }}{% endif %}%"></span></div>
+                    <span class="small muted nowrap" style="width:52px;text-align:right">{{ b.persen|persen }}%</span>
+                  </div>
+                </td>
+                <td>
+                  {% if b.status == 'melebihi' %}<span class="badge badge-danger"><span class="dot"></span> Melebihi pagu</span>
+                  {% elif b.status == 'habis' %}<span class="badge badge-warn"><span class="dot"></span> Pagu habis</span>
+                  {% elif b.realisasi == 0 %}<span class="badge badge-muted">Belum ada realisasi</span>
+                  {% else %}<span class="badge badge-ok"><span class="dot"></span> Aman</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">TOTAL</td>
+              <td class="num">{{ rekap.total_pagu|rupiah }}</td>
+              <td class="num">{{ rekap.total_realisasi|rupiah }}</td>
+              <td class="num {% if rekap.total_sisa < 0 %}badge-danger{% endif %}">{% if rekap.total_sisa < 0 %}({{ rekap.total_sisa|rupiah }}){% else %}{{ rekap.total_sisa|rupiah }}{% endif %}</td>
+              <td colspan="2">{{ rekap.persen_total|persen }}% terserap</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="title title-row">
+            <span class="title-ico warn" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-alert"></use></svg></span>
+            Anomali Impor Terbaru
+          </div>
+          <div class="sub">Pergeseran lintas kelompok diimpor apa adanya dan ditandai.</div>
+        </div>
+        <a class="btn btn-sm btn-ghost" href="{% url 'bridge:anomali_list' %}">Semua anomali <svg class="icon icon-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg></a>
+      </div>
+      <div class="card-body">
+        {% if anomali %}
+          <ul class="list-plain">
+            {% for a in anomali %}
+              <li>
+                <div class="row between">
+                  <strong>{{ a.tahun }} · {{ a.nama_sumber_dana }}{% if a.versi %} · {{ a.versi.label_versi }}{% endif %}</strong>
+                  {% if a.diakui %}<span class="badge badge-muted">Diketahui</span>{% else %}<span class="badge badge-warn">Anomali</span>{% endif %}
+                </div>
+                <div class="small muted mt-4">{{ a.deskripsi }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty">
+            <span class="empty-ico small" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-shield"></use></svg></span>
+            Tidak ada anomali pergeseran lintas kelompok yang tercatat.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="title title-row">
+            <span class="title-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-sync"></use></svg></span>
+            Status Sinkronisasi Terakhir
+          </div>
+          <div class="sub">Sumber data: database ARKAS (read-only).</div>
+        </div>
+        <a class="btn btn-sm btn-ghost" href="{% url 'bridge:sinkron' %}">Halaman sync <svg class="icon icon-xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg></a>
+      </div>
+      <div class="card-body">
+        {% if batch_terakhir %}
+          <dl class="kv">
+            <dt>Waktu</dt><dd>{{ batch_terakhir.mulai|date:"d M Y H:i" }}</dd>
+            <dt>Status</dt><dd><span class="badge {% if batch_terakhir.status == 'DITERAPKAN' %}badge-ok{% elif batch_terakhir.status == 'GAGAL' %}badge-danger{% elif batch_terakhir.status == 'MENUNGGU_KONFIRMASI' %}badge-warn{% else %}badge-muted{% endif %}">{{ batch_terakhir.get_status_display }}</span></dd>
+            <dt>Oleh</dt><dd>{% firstof batch_terakhir.dipicu_oleh.get_full_name batch_terakhir.dipicu_oleh.username "Sistem / CLI" %}</dd>
+            <dt>Keterangan</dt><dd>{{ batch_terakhir.pesan|default:"—" }}</dd>
+          </dl>
+          {% if batch_terakhir.status == "MENUNGGU_KONFIRMASI" %}
+            <div class="note note-warn mt-12">Ada perubahan ARKAS yang menunggu konfirmasi Anda. <a href="{% url 'bridge:sinkron' %}">Periksa &amp; konfirmasi →</a></div>
+          {% endif %}
+        {% else %}
+          <div class="empty">
+            <span class="empty-ico small" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#i-sync"></use></svg></span>
+            Belum pernah melakukan sinkronisasi.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

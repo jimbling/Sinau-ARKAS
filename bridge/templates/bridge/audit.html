@@ -1,0 +1,47 @@
+{% extends "bridge/base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div><div class="title">Jejak Audit ({{ halaman.paginator.count }})</div><div class="sub">Catatan siapa melakukan apa: sync, konfirmasi, simpan transaksi, mapping, cetak, pengaturan.</div></div>
+    <form method="get" class="row" style="margin:0">
+      <select name="aksi" class="input" onchange="this.form.submit()" style="min-width:200px">
+        <option value="">Semua aksi</option>
+        {% for a in aksi_tersedia %}<option value="{{ a }}" {% if a == aksi %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Objek</th><th>Keterangan</th></tr></thead>
+        <tbody>
+          {% for log in halaman %}
+            <tr>
+              <td class="nowrap">{{ log.waktu|date:"d/m/Y H:i:s" }}</td>
+              <td class="nowrap">{% firstof log.pengguna.get_full_name log.pengguna.username "Sistem / CLI" %}</td>
+              <td><span class="badge badge-muted">{{ log.aksi }}</span></td>
+              <td class="nowrap">{{ log.objek }}{% if log.objek_id %} <span class="mono tiny">#{{ log.objek_id }}</span>{% endif %}</td>
+              <td>
+                {{ log.keterangan|default:"—" }}
+                {% if log.detail %}<details class="diff mt-4"><summary>Detail</summary><pre>{{ log.detail|pprint }}</pre></details>{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="empty">Belum ada catatan audit.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% if halaman.has_other_pages %}
+    <div class="card-body row between" style="border-top:1px solid var(--line-2)">
+      <div class="small muted">Halaman {{ halaman.number }} dari {{ halaman.paginator.num_pages }}</div>
+      <div class="btn-group">
+        {% if halaman.has_previous %}<a class="btn btn-sm" href="?hal={{ halaman.previous_page_number }}{% if aksi %}&amp;aksi={{ aksi }}{% endif %}">← Sebelumnya</a>{% endif %}
+        {% if halaman.has_next %}<a class="btn btn-sm" href="?hal={{ halaman.next_page_number }}{% if aksi %}&amp;aksi={{ aksi }}{% endif %}">Berikutnya →</a>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

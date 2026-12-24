@@ -1,0 +1,50 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Anomali Impor{% endblock %}
+{% block content %}
+<div class="note mb-16">
+  ARKAS tidak menegakkan larangan pergeseran lintas kelompok. Sesuai kebijakan, data <strong>tetap diimpor apa adanya</strong> dan
+  pergeserannya <strong>ditandai sebagai anomali</strong> agar dapat ditelusuri. Aplikasi tidak membuat atau memperbaiki pergeseran.
+</div>
+<div class="card">
+  <div class="card-head"><div class="title">Daftar Anomali ({{ daftar|length }})</div></div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Tahun</th><th>Sumber Dana</th><th>Versi</th><th>Jenis</th><th>Rincian</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for a in daftar %}
+            <tr>
+              <td>{{ a.tahun }}</td>
+              <td>{{ a.nama_sumber_dana }}</td>
+              <td>{% if a.versi %}<a href="{% url 'bridge:pagu_detail' a.versi.pk %}">{{ a.versi.label_versi }}</a> <span class="tiny muted">rev {{ a.versi.is_revisi }}</span>{% else %}—{% endif %}</td>
+              <td><span class="badge badge-danger">{{ a.get_jenis_display }}</span></td>
+              <td>
+                <div>{{ a.deskripsi }}</div>
+                {% if a.detail.delta %}
+                  <div class="row mt-4">
+                    {% for k, v in a.detail.delta.items %}
+                      <span class="badge {% if v > 0 %}badge-ok{% else %}badge-danger{% endif %}">{{ k }} {% if v > 0 %}+{% endif %}{{ v|rupiah }}</span>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </td>
+              <td>
+                {% if a.diakui %}<span class="badge badge-ok">Diketahui</span><div class="tiny muted">{% firstof a.diakui_oleh.get_full_name a.diakui_oleh.username "—" %}</div>
+                {% else %}<span class="badge badge-warn">Belum diakui</span>{% endif %}
+              </td>
+              <td class="nowrap">
+                {% if boleh_ubah and not a.diakui %}
+                  <form method="post" style="margin:0">{% csrf_token %}<input type="hidden" name="pk" value="{{ a.pk }}"><button class="btn btn-xs" type="submit">Tandai diketahui</button></form>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="empty">Belum ada anomali tercatat.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

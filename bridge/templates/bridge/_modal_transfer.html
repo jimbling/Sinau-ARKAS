@@ -1,0 +1,59 @@
+{% load bridge_extras %}
+<dialog id="modal-transfer" class="modal" {% if modal_transfer_open %}data-auto-open="1"{% endif %}>
+  <div class="modal-card">
+    <form method="post" action="{% url 'bridge:bku_tambah' tahun bulan 'transfer' %}?sumber={{ sumber_id }}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="modal" value="1">
+      <input type="hidden" name="sumber" value="{{ sumber_id }}">
+      <div class="modal-head">
+        <div>
+          <div class="title">Tarik Tunai</div>
+          <div class="sub">{{ nama_bulan }} {{ tahun }} · pindah saldo Bank / Non Tunai → Kas Tunai</div>
+        </div>
+        <button class="modal-x" type="button" data-close-dialog aria-label="Tutup">×</button>
+      </div>
+      <div class="modal-body">
+        {% if form_transfer.non_field_errors %}<div class="form-errors">{{ form_transfer.non_field_errors }}</div>{% endif %}
+        <div class="modal-balance">
+          <span>Saldo Bank tersedia: <strong>Rp {{ saldo_bank|default:0|rupiah }}</strong></span>
+          <span>Kas Tunai: <strong>Rp {{ saldo_tunai|default:0|rupiah }}</strong></span>
+        </div>
+        {% if not tgl_dana_pertama %}
+          <div class="note note-warn mb-16">Tarik Tunai hanya dapat dilakukan setelah Terima Dana Pusat dicatat.</div>
+        {% endif %}
+        <div class="form-grid">
+          <div class="field">
+            <label for="{{ form_transfer.tanggal.id_for_label }}">{{ form_transfer.tanggal.label }}</label>
+            {{ form_transfer.tanggal }}
+            {% if form_transfer.tanggal.help_text %}<span class="helptext">{{ form_transfer.tanggal.help_text }}</span>{% endif %}
+            {{ form_transfer.tanggal.errors }}
+          </div>
+          <div class="field">
+            <label for="{{ form_transfer.jumlah.id_for_label }}">{{ form_transfer.jumlah.label }}</label>
+            {{ form_transfer.jumlah }}
+            {{ form_transfer.jumlah.errors }}
+          </div>
+          <div class="field full">
+            <label for="{{ form_transfer.no_bukti.id_for_label }}">{{ form_transfer.no_bukti.label }}</label>
+            {{ form_transfer.no_bukti }}
+            {{ form_transfer.no_bukti.errors }}
+          </div>
+          <div class="field full">
+            <div class="transfer-preview" id="transfer-preview"
+                 data-bank="{{ saldo_bank|default:0 }}"
+                 data-tunai="{{ saldo_tunai|default:0 }}"
+                 data-jumlah-id="{{ form_transfer.jumlah.id_for_label }}"
+                 aria-live="polite">
+              Masukkan nominal untuk melihat efek perpindahan saldo.
+            </div>
+          </div>
+        </div>
+        <div class="modal-hint">Membuat 2 baris BKU: Tarik Tunai (Bank keluar) dan Pergeseran Uang di Bank (Kas Tunai masuk). Total saldo tetap; bukan realisasi/pagu dan tidak masuk BEND26.</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close-dialog>Batal</button>
+        <button class="btn btn-primary" type="submit">Simpan Tarik Tunai</button>
+      </div>
+    </form>
+  </div>
+</dialog>
