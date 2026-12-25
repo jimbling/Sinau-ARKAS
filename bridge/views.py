@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Max, Q, Sum
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -1996,9 +1996,40 @@ def cetak_pilih(request):
         qs = qs.filter(Q(no_bukti__icontains=q) | Q(uraian__icontains=q) | Q(kode_rekening__icontains=q))
     qs = qs.order_by("tanggal", "no_bukti", "id")
     daftar = list(qs[:300])
+    ids_daftar = [str(t.pk) for t in daftar]
+    riwayat_cetak: dict[str, dict] = {}
+    if ids_daftar:
+        catatan_baru = AuditLog.objects.filter(
+            aksi="BEND26_CETAK",
+            objek="Transaksi",
+            objek_id__in=ids_daftar,
+        ).values("objek_id").annotate(jumlah=Count("id"), terakhir=Max("waktu"))
+        for catatan in catatan_baru:
+            riwayat_cetak[catatan["objek_id"]] = {
+                "jumlah": catatan["jumlah"],
+                "terakhir": catatan["terakhir"],
+            }
+
+        # Bawa hitungan PDF dari log lama yang masih berbentuk satu catatan batch.
+        for log_lama in AuditLog.objects.filter(aksi="CETAK_PDF", objek="BEND26").only(
+            "objek_id", "waktu", "detail"
+        ):
+            if (log_lama.detail or {}).get("pelacakan_per_transaksi"):
+                continue
+            for pk in set(filter(None, log_lama.objek_id.split(","))):
+                if pk not in ids_daftar:
+                    continue
+                riwayat = riwayat_cetak.setdefault(pk, {"jumlah": 0, "terakhir": None})
+                riwayat["jumlah"] += 1
+                if riwayat["terakhir"] is None or log_lama.waktu > riwayat["terakhir"]:
+                    riwayat["terakhir"] = log_lama.waktu
+
     profil = ProfilSekolah.ambil()
     for t in daftar:
         t.siap_cetak = bool((t.teks_bend26 or "").strip())
+        riwayat = riwayat_cetak.get(str(t.pk), {})
+        t.jumlah_cetak_bend26 = riwayat.get("jumlah", 0)
+        t.terakhir_cetak_bend26 = riwayat.get("terakhir")
     konteks = {
         "daftar": daftar,
         "tahun": tahun,
@@ -2043,13 +2074,46 @@ def _muat_slip_dari_ids(ids: list[int]) -> list[dict]:
 
 
 def _parse_ids(request) -> list[int]:
-    mentah = (request.GET.get("ids") or "").split(",")
+    # Form pemilihan mengirim `ids` berulang (satu per checkbox), sedangkan
+    # tautan unduh PDF mengirim satu nilai CSV. Dukung kedua format tersebut.
+    mentah = [
+        bagian
+        for nilai in (request.POST if request.method == "POST" else request.GET).getlist("ids")
+        for bagian in nilai.split(",")
+    ]
     hasil = []
     for m in mentah:
         n = _to_int(m.strip())
         if n and n not in hasil:
             hasil.append(n)
     return hasil[:120]
+
+
+def _catat_cetak_bend26(user, slips: list[dict], metode: str) -> None:
+    """Simpan satu riwayat cetak per transaksi tanpa mengubah data sumber BKU."""
+    for s in slips:
+        trx = s["trx"]
+        catat_audit(
+            user,
+            "BEND26_CETAK",
+            "Transaksi",
+            trx.pk,
+            f"BEND26 {metode} dimulai/dibuat.",
+            {"metode": metode, "tahun": trx.tahun, "no_bukti": trx.no_bukti or ""},
+        )
+
+
+@require_POST
+@login_required
+def catat_cetak_bend26(request):
+    ids = _parse_ids(request)
+    if not ids:
+        return HttpResponseBadRequest("Tidak ada transaksi dipilih.")
+    slips = _muat_slip_dari_ids(ids)
+    if not slips:
+        return HttpResponseBadRequest("Transaksi yang dipilih tidak ditemukan.")
+    _catat_cetak_bend26(request.user, slips, "browser")
+    return HttpResponse(status=204)
 
 
 def _halaman_slip(slips: list[dict]) -> list[list[dict]]:
@@ -2108,8 +2172,8 @@ def cetak_pdf(request):
             page = browser.new_page()
             page.set_content(html, wait_until="load")
             pdf_bytes = page.pdf(
-                width="215.9mm",
-                height="355.6mm",
+                width="216mm",
+                height="330mm",
                 print_background=True,
                 prefer_css_page_size=True,
                 margin={"top": "0", "bottom": "0", "left": "0", "right": "0"},
@@ -2126,7 +2190,15 @@ def cetak_pdf(request):
     nama_file = f"BEND26_{timezone.localtime().strftime('%Y%m%d_%H%M%S')}.pdf"
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
     resp["Content-Disposition"] = f'inline; filename="{nama_file}"'
-    catat_audit(request.user, "CETAK_PDF", "BEND26", ",".join(str(i) for i in ids[:20]), f"PDF {len(slips)} transaksi", {"jumlah": len(slips)})
+    _catat_cetak_bend26(request.user, slips, "PDF")
+    catat_audit(
+        request.user,
+        "CETAK_PDF",
+        "BEND26",
+        ",".join(str(s["trx"].pk) for s in slips[:20]),
+        f"PDF {len(slips)} transaksi",
+        {"jumlah": len(slips), "pelacakan_per_transaksi": True},
+    )
     return resp
 
 

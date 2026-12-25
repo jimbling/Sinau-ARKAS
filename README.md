@@ -7,7 +7,7 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 - **Hard-block pagu**: realisasi kelompok yang melebihi pagu **memblokir simpan** transaksi lokal/edit dan perubahan mapping (transaksi DB + row lock `SELECT ... FOR UPDATE`).
 - **Versi anggaran** AWAL / PERGESERAN / PERUBAHAN dibaca dari ARKAS. Untuk tahun 2027+: versi terbaru yang **sudah disahkan** diutamakan; bila belum ada yang disahkan (masa review/uji coba), versi terbaru tetap dipakai dan ditandai belum disahkan. Versi lama otomatis nonaktif menjadi riwayat. Pergeseran lintas kelompok di sumber ditandai sebagai **anomali** (data tetap diimpor apa adanya).
 - **Rekap pagu vs realisasi** per tahun, sumber dana, dan kelompok.
-- **Cetak BEND26** (F4 portrait, 2 slip transaksi per halaman) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
+- **Cetak BEND26** (F4/Folio portrait 216×330 mm, 2 slip transaksi per halaman — atas & bawah) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
 - **Akun & hak akses**: akun pertama dibuat lewat `manage.py buat_pengguna`; selanjutnya Administrator dapat menambah, mengubah, menonaktifkan akun, dan mereset kata sandi lewat menu **Kelola Akun** (`/akun/kelola/`), sedangkan setiap pengguna dapat mengganti nama, email, dan kata sandi sendiri di **Akun Saya** (`/akun/`).
 
 > **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
@@ -201,7 +201,7 @@ arkas-bridge **tidak membuat atau memproses** pergeseran/perubahan. Bridge hanya
 
 ## 7. Cetak BEND26
 
-Menu **Cetak BEND26** → pilih tahun/bulan/sumber/kelompok/kriteria pembayaran → centang transaksi (hanya BKU `BPU`) → **Pratinjau & Cetak** (satu halaman F4 portrait berisi 2 slip) → tombol **Cetak** (Ctrl+P, pilih Simpan sebagai PDF) atau **Unduh PDF**. Data BEND26 **hanya diambil dari BKU yang sudah di entri** (tidak ada entri manual BEND26 terpisah). Teks otomatis BEND26 mengikuti pola ARKAS; teks khusus, BKP, dan kriteria pembayaran dapat disunting per transaksi di form ubah transaksi (tidak tertimpa sync). Keterangan lampiran pada BEND26 mengikuti kriteria pembayaran: **Tunai → `(Nota Terlampir)`**, **SIPLah → `(Surat Pesanan Terlampir)`**, **Ekstrakurikuler → `(Daftar Penerimaan Terlampir)`** (berlaku juga bila teks BEND26 disunting). Nama penjabat penandatangan mengikuti tabel penjabat per tahun dari ARKAS.
+Menu **Cetak BEND26** → pilih tahun/bulan/sumber/kelompok/kriteria pembayaran → centang transaksi (hanya BKU `BPU`) → **Pratinjau & Cetak** (satu halaman F4/Folio portrait 216×330 mm berisi 2 slip, atas dan bawah) → tombol **Cetak** (Ctrl+P, pilih Simpan sebagai PDF) atau **Unduh PDF**. Daftar menandai transaksi **Belum dicetak**, **Cetak diminta · N×**, atau **Cetak ulang · N×**, disertai waktu terakhir. Hitungan bertambah setiap kali dialog cetak browser diminta atau PDF otomatis berhasil dibuat; mencatat permintaan cetak, bukan memastikan printer fisik menyelesaikan pencetakan. Data BEND26 **hanya diambil dari BKU yang sudah di entri** (tidak ada entri manual BEND26 terpisah). Teks otomatis BEND26 mengikuti pola ARKAS; teks khusus, BKP, dan kriteria pembayaran dapat disunting per transaksi di form ubah transaksi (tidak tertimpa sync). Keterangan lampiran pada BEND26 mengikuti kriteria pembayaran: **Tunai → `(Nota Terlampir)`**, **SIPLah → `(Surat Pesanan Terlampir)`**, **Ekstrakurikuler → `(Daftar Penerimaan Terlampir)`** (berlaku juga bila teks BEND26 disunting). Nama penjabat penandatangan mengikuti tabel penjabat per tahun dari ARKAS.
 
 Setiap BKU memiliki dua tanggal: **tanggal pencatatan BKU** (wajib, saat dana tunai/non tunai tersedia; menentukan bulan aktif, rekap, dan tanggal bawah BEND26) dan **tanggal kegiatan/transaksi nyata** (opsional, boleh lebih awal bila kegiatan sudah berjalan sebelum dana tersedia; dipakai pada kalimat uraian BEND26 “... pada tanggal ...”). Bila tanggal kegiatan kosong, tanggal pencatatan dipakai untuk keduanya.
 
@@ -231,7 +231,7 @@ Cadangkan juga `.env` di tempat aman terpisah (berisi kunci dekripsi ARKAS).
 - Pengujian integrasi sinkronisasi memakai transaksi database yang di-rollback (atau database uji terpisah), sehingga PostgreSQL `arkas_bridge` milik pengguna tidak berubah. Hash file ARKAS asli diverifikasi identik sebelum dan sesudah pengujian.
 - Saat menyiapkan/menguji dummy, pastikan `ARKAS_DB_FILE` diarahkan ke file dummy hanya pada proses pengujian; jangan pernah mengarahkan operasi tulis ke database ARKAS asli.
 - Jangan memakai kredensial DB ARKAS, database `siakad`, atau akun Windows ARKAS untuk aplikasi ini.
-- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak, pengaturan, dan pengelolaan akun (perubahan peran/email/status, tambah akun, ganti/reset sandi — tanpa pernah menyimpan kata sandi).
+- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak (riwayat BEND26 per transaksi dan jumlah cetak ulang), pengaturan, dan pengelolaan akun (perubahan peran/email/status, tambah akun, ganti/reset sandi — tanpa pernah menyimpan kata sandi).
 
 ## 10. Struktur folder
 

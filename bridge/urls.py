@@ -37,6 +37,7 @@ urlpatterns = [
     path("anomali/", views.anomali_list, name="anomali_list"),
     path("cetak/bend26/", views.cetak_pilih, name="cetak_pilih"),
     path("cetak/bend26/pratinjau/", views.cetak_preview, name="cetak_preview"),
+    path("cetak/bend26/catat/", views.catat_cetak_bend26, name="catat_cetak_bend26"),
     path("cetak/bend26/pdf/", views.cetak_pdf, name="cetak_pdf"),
     path("audit/", views.audit_list, name="audit_list"),
     path("akun/", views.akun_saya, name="akun_saya"),

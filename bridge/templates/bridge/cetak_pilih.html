@@ -49,7 +49,7 @@
 </div>
 
 <div class="note mb-16">
-  <strong>Format BEND26:</strong> kertas F4 portrait (215,9 × 355,6 mm), <strong>2 transaksi per halaman</strong> (setiap transaksi satu slip “Bend 26 a”).
+  <strong>Format BEND26:</strong> kertas F4/Folio portrait (216 × 330 mm), <strong>2 transaksi per halaman</strong> (setiap transaksi satu slip “Bend 26 a”, atas dan bawah).
   Data BEND26 <strong>hanya diambil dari BKU yang sudah di entri</strong> (tidak ada entri manual BEND26 terpisah).
   Hanya transaksi <strong>BPU</strong> yang sudah terpetakan ke kelompok belanja yang dapat dicetak.
   Kriteria pembayaran (<strong>Tunai</strong> / <strong>SIPLah</strong> / <strong>Ekstrakurikuler</strong>) tercatat pada setiap BKU:
@@ -74,9 +74,9 @@
     </div>
     <div class="card-body tight">
       <div class="table-wrap">
-        <table class="table">
+        <table class="table compact cetak-table">
           <thead>
-            <tr><th style="width:34px"></th><th>Tanggal</th><th>No. Bukti</th><th>Kriteria</th><th>Kode Rekening</th><th>Uraian BKU</th><th>Kelompok</th><th class="num">Nilai (Rp)</th><th>Teks BEND26</th><th></th></tr>
+            <tr><th style="width:34px"></th><th>Tanggal</th><th>No. Bukti</th><th>Kriteria</th><th>Uraian BKU</th><th>Kelompok</th><th class="num">Nilai (Rp)</th><th>Teks BEND26</th><th>Status cetak</th><th></th></tr>
           </thead>
           <tbody>
             {% for t in daftar %}
@@ -85,11 +85,18 @@
                 <td class="nowrap">{{ t.tanggal|date:"d/m/Y" }}</td>
                 <td class="nowrap"><strong>{{ t.no_bukti|default:"—" }}</strong></td>
                 <td class="nowrap"><span class="badge {% if t.metode_pembayaran == 'SIPLAH' %}badge-info{% elif t.metode_pembayaran == 'EKSTRAKURIKULER' %}badge-warn{% else %}badge-muted{% endif %}">{{ t.get_metode_pembayaran_display }}</span></td>
-                <td class="mono nowrap">{{ t.kode_rekening }}</td>
                 <td style="min-width:220px">{{ t.uraian|default:"—" }}</td>
                 <td class="nowrap"><span class="badge badge-primary">{{ t.kelompok.nama }}</span></td>
                 <td class="num">{{ t.saldo|rupiah }}</td>
                 <td class="small">{% if t.siap_cetak %}<span class="badge badge-info">disunting</span>{% else %}<span class="badge badge-muted">otomatis</span>{% endif %}</td>
+                <td class="small nowrap">
+                  {% if t.jumlah_cetak_bend26 %}
+                    <span class="badge {% if t.jumlah_cetak_bend26 > 1 %}badge-warn{% else %}badge-ok{% endif %}" title="Aksi cetak/PDF tercatat; browser tidak memastikan printer fisik menyelesaikan pencetakan">{% if t.jumlah_cetak_bend26 > 1 %}Cetak ulang{% else %}Cetak diminta{% endif %} · {{ t.jumlah_cetak_bend26 }}×</span>
+                    {% if t.terakhir_cetak_bend26 %}<div class="tiny muted mt-4">Terakhir {{ t.terakhir_cetak_bend26|date:"d/m/Y H:i" }}</div>{% endif %}
+                  {% else %}
+                    <span class="badge badge-muted">Belum dicetak</span>
+                  {% endif %}
+                </td>
                 <td class="nowrap">
                   {% if boleh_ubah %}<a class="btn btn-xs" href="{% url 'bridge:transaksi_ubah' t.pk %}?next={{ request.get_full_path|urlencode }}">Ubah teks</a>{% endif %}
                 </td>

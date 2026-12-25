@@ -441,6 +441,9 @@ a.profile-card:hover { text-decoration: none; border-color: var(--primary); }
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table.cetak-table { font-size: 12px; }
+.table.cetak-table th, .table.cetak-table td { padding-left: 6px; padding-right: 6px; }
+.table.cetak-table td { padding-top: 6px; padding-bottom: 6px; }
 .table th {
   text-align: left; padding: 9px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
   color: var(--muted); font-weight: 650; background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap;

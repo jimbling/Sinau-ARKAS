@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BEND26 — Bukti Pengeluaran Kas</title>
+<link rel="icon" href="data:,">
 <style>
-  @page { size: 215.9mm 355.6mm; margin: 0; }
+  @page { size: 216mm 330mm; margin: 0; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html, body { margin: 0; padding: 0; }
   body {
@@ -28,10 +29,11 @@
   .toolbar .utama:hover { background: #2bb48d; }
   .lembar-kerja { padding: 22px 0 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
   .page {
-    width: 612pt; height: 1008pt; background: #fff; position: relative; overflow: hidden;
+    /* F4/Folio 216 x 330 mm = 612 x 935 pt; dibagi 2 slip (atas-bawah) per lembar. */
+    width: 612.3pt; height: 935.4pt; background: #fff; position: relative; overflow: hidden;
     box-shadow: 0 14px 40px -18px rgba(10, 30, 36, .45); flex: none;
   }
-  .slip { position: relative; width: 612pt; height: 504pt; overflow: hidden; }
+  .slip { position: relative; width: 612.3pt; height: 467.7pt; overflow: hidden; }
   .slip + .slip { border-top: 0; }
 
   .lembar-label { position: absolute; left: 57pt; top: 21pt; font-style: italic; font-size: 9.5pt; }
@@ -111,11 +113,18 @@
 {% if not untuk_pdf %}
 <div class="toolbar">
   <span class="tb-judul">BEND26 — Bukti Pengeluaran Kas</span>
-  <span class="tb-info">{{ jumlah }} transaksi · {{ halaman|length }} halaman F4 portrait (2 transaksi/halaman)</span>
+  <span class="tb-info">{{ jumlah }} transaksi · {{ halaman|length }} halaman F4/Folio 216×330 mm (2 transaksi/halaman, atas–bawah)</span>
   <a href="{% url 'bridge:cetak_pilih' %}">← Kembali</a>
-  <button type="button" class="utama" onclick="window.print()">▣ Cetak</button>
+  <button type="button" class="utama" id="tombol-cetak-bend26">▣ Cetak</button>
   <a href="{% url 'bridge:cetak_pdf' %}?ids={{ ids_csv }}" target="_blank" rel="noopener">⤓ Unduh PDF</a>
 </div>
+{% endif %}
+
+{% if not untuk_pdf %}
+<form id="form-lacak-cetak" hidden>
+  {% csrf_token %}
+  {% for s in halaman %}{% for slip in s %}<input type="hidden" name="ids" value="{{ slip.trx.pk }}">{% endfor %}{% endfor %}
+</form>
 {% endif %}
 
 <div class="lembar-kerja">
@@ -213,7 +222,43 @@
 
 {% if auto_print and not untuk_pdf %}
 <script>
-  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });
+  window.addEventListener('load', function () { setTimeout(function () { document.getElementById('tombol-cetak-bend26').click(); }, 400); });
+</script>
+{% endif %}
+{% if not untuk_pdf %}
+<script>
+  (function () {
+    var tombol = document.getElementById('tombol-cetak-bend26');
+    var form = document.getElementById('form-lacak-cetak');
+    if (!tombol || !form) return;
+    document.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        if (!tombol.disabled) tombol.click();
+      }
+    });
+    tombol.addEventListener('click', async function () {
+      tombol.disabled = true;
+      var label = tombol.textContent;
+      tombol.textContent = 'Menyiapkan cetak…';
+      try {
+        var response = await fetch("{% url 'bridge:catat_cetak_bend26' %}", {
+          method: 'POST',
+          body: new FormData(form),
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!response.ok) throw new Error('Gagal mencatat status cetak (HTTP ' + response.status + ').');
+        tombol.textContent = label;
+        window.print();
+      } catch (error) {
+        window.alert(error.message || 'Gagal menyiapkan cetak. Silakan muat ulang halaman dan coba lagi.');
+      } finally {
+        tombol.disabled = false;
+        tombol.textContent = label;
+      }
+    });
+  })();
 </script>
 {% endif %}
 </body>
