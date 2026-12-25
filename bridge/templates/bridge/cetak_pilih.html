@@ -98,7 +98,7 @@
                   {% endif %}
                 </td>
                 <td class="nowrap">
-                  {% if boleh_ubah %}<a class="btn btn-xs" href="{% url 'bridge:transaksi_ubah' t.pk %}?next={{ request.get_full_path|urlencode }}">Ubah teks</a>{% endif %}
+                  {% if boleh_ubah %}<button class="btn btn-xs tombol-ubah-teks" type="button" data-href="{% url 'bridge:transaksi_ubah' t.pk %}?next={{ request.get_full_path|urlencode }}" data-bukti="{{ t.no_bukti|default:'—' }}" data-uraian="{{ t.uraian }}">Ubah teks</button>{% endif %}
                 </td>
               </tr>
             {% empty %}
@@ -110,6 +110,31 @@
     </div>
   </div>
 </form>
+
+{% if boleh_ubah %}
+<dialog id="peringatan-ubah-teks" class="modal" aria-labelledby="peringatan-ubah-teks-judul" aria-describedby="peringatan-ubah-teks-isi">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="title" id="peringatan-ubah-teks-judul">Pastikan sebelum mengubah teks</div>
+        <div class="sub">Transaksi <strong id="ubah-teks-no-bukti">—</strong></div>
+      </div>
+      <button class="modal-x" type="button" data-tutup-peringatan aria-label="Tutup peringatan">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="note note-warn" id="peringatan-ubah-teks-isi">
+        Mengubah teks akan menyimpan penyesuaian lokal pada transaksi dan mengubah isi BEND26 yang dicetak untuk transaksi ini. Data sumber ARKAS tidak diubah, tetapi teks khusus ini akan tetap digunakan pada cetak berikutnya.
+      </div>
+      <div class="small muted mt-8" id="ubah-teks-uraian"></div>
+      <p class="small mb-0"><strong>Lanjutkan hanya jika perubahan memang diperlukan.</strong></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-tutup-peringatan>Batal</button>
+      <a class="btn btn-primary" id="lanjut-ubah-teks" href="#">Lanjut ke Ubah Teks</a>
+    </div>
+  </div>
+</dialog>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
@@ -124,6 +149,30 @@
   }
   if (semua) semua.addEventListener('change', function () { kotak.forEach(function (k) { k.checked = semua.checked; }); perbarui(); });
   kotak.forEach(function (k) { k.addEventListener('change', perbarui); });
+  var dialog = document.getElementById('peringatan-ubah-teks');
+  if (dialog) {
+    var tautanLanjut = document.getElementById('lanjut-ubah-teks');
+    var noBukti = document.getElementById('ubah-teks-no-bukti');
+    var uraian = document.getElementById('ubah-teks-uraian');
+    document.querySelectorAll('.tombol-ubah-teks').forEach(function (tombol) {
+      tombol.addEventListener('click', function () {
+        tautanLanjut.href = tombol.dataset.href;
+        noBukti.textContent = tombol.dataset.bukti || '—';
+        uraian.textContent = tombol.dataset.uraian || '';
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', 'open');
+      });
+    });
+    dialog.querySelectorAll('[data-tutup-peringatan]').forEach(function (tombol) {
+      tombol.addEventListener('click', function () {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      });
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog && typeof dialog.close === 'function') dialog.close();
+    });
+  }
   document.getElementById('form-cetak').addEventListener('submit', function (e) {
     var n = kotak.filter(function (k) { return k.checked; }).length;
     if (n === 0) { e.preventDefault(); alert('Pilih minimal satu transaksi untuk dicetak.'); }
