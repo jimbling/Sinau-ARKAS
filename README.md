@@ -1,5 +1,8 @@
 # ARKAS Bridge
 
+[![GitHub Release](https://img.shields.io/github/v/release/jimbling/Sinau-ARKAS?display_name=tag&sort=semver)](https://github.com/jimbling/Sinau-ARKAS/releases/latest)
+[![Build Windows Release](https://github.com/jimbling/Sinau-ARKAS/actions/workflows/build-release.yml/badge.svg)](https://github.com/jimbling/Sinau-ARKAS/actions/workflows/build-release.yml)
+
 Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca **read-only**) ke database **PostgreSQL** milik sendiri (`arkas_bridge`):
 
 - **Sync ARKAS** lewat tombol: menyalin snapshot `arkas.db` (+ `-wal`/`-shm`) ke folder sementara, membaca salinannya, lalu membandingkan dengan data lokal. Bila sama → tidak ada perubahan; bila berubah → tampilkan ringkasan dan minta konfirmasi sebelum mengaktifkan versi anggaran baru.

@@ -58,17 +58,19 @@ Perkiraan hasil build:
 ## 4. Rilis lewat GitHub
 
 1. Ubah nomor versi di `VERSION` (dan `launcher.py` / `APP_VERSION` bila perlu).
-2. Commit, lalu buat tag:
+2. Siapkan catatan rilis dengan menyalin `docs/rilis/TEMPLATE.md` menjadi `docs/rilis/vX.Y.Z.md` (mis. `docs/rilis/v1.0.1.md`) lalu isi ringkasan perubahan + checksum rilis. Bila file tag tidak ada, workflow memakai `TEMPLATE.md`.
+3. Commit, lalu buat dan dorong tag:
    ```powershell
-   git tag v1.0.0
-   git push origin v1.0.0
+   git tag -a v1.0.1 -m "ARKAS Bridge 1.0.1"
+   git push origin v1.0.1
    ```
-3. Workflow `.github/workflows/build-release.yml` berjalan di `windows-latest`:
+4. Workflow `.github/workflows/build-release.yml` berjalan di `windows-latest`:
    - memasang dependensi + Inno Setup,
    - menjalankan `skrip/build_windows.ps1 -SkipPip`,
    - mengunggah artefak,
-   - membuat GitHub Release berisi installer, portable ZIP, dan `SHA256SUMS.txt` bila tag `v*`.
-4. Tanpa tag, workflow dapat dijalankan manual lewat tab **Actions** dan hasilnya tersedia sebagai artifact.
+   - membuat GitHub Release berjudul **ARKAS Bridge vX.Y.Z** dengan isi dari `docs/rilis/vX.Y.Z.md` serta lampiran installer, portable ZIP, dan `SHA256SUMS.txt` bila tag `v*`.
+5. Tanpa tag, workflow dapat dijalankan manual lewat tab **Actions** dan hasilnya tersedia sebagai artifact (tidak membuat Release).
+6. Catatan rilis yang sudah terbit dapat disunting langsung lewat tombol **Edit release** di halaman GitHub Releases.
 
 ## 5. Uji di lingkungan bersih
 
