@@ -7,6 +7,8 @@ app_name = "bridge"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("mulai/", views.setup, name="setup"),
+    path("mulai/pilih-file/", views.setup_pilih_file, name="setup_pilih_file"),
     path(
         "masuk/",
         auth_views.LoginView.as_view(template_name="bridge/login.html", redirect_authenticated_user=True),

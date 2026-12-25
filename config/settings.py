@@ -5,12 +5,25 @@ Aplikasi ini adalah jembatan baca-saja (read-only) antara database ARKAS
 Folder dan database ARKAS TIDAK PERNAH ditulis.
 """
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+if not getattr(sys, "frozen", False):
+    load_dotenv(BASE_DIR / ".env")
+
+_FROZEN = bool(getattr(sys, "frozen", False))
+if os.environ.get("ARKAS_BRIDGE_DATA_DIR"):
+    DATA_DIR = Path(os.environ["ARKAS_BRIDGE_DATA_DIR"])
+elif _FROZEN:
+    DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or Path.home()) / "ARKAS Bridge"
+else:
+    DATA_DIR = BASE_DIR
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+LOGS_DIR = DATA_DIR / "logs"
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -49,6 +62,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "bridge.middleware.SetupWizardMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -146,10 +160,25 @@ def _find_arkas_dll() -> str:
 
 ARKAS_SQLITE_DLL = _find_arkas_dll()
 
-SNAPSHOT_TMP_DIR = BASE_DIR / "snapshots"
+SNAPSHOT_TMP_DIR = DATA_DIR / "snapshots"
 BEND26_BROWSER_CHANNEL = os.environ.get("BEND26_BROWSER_CHANNEL", "msedge") or ""
 
 MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+
+_handlers_log: dict = {
+    "console": {"class": "logging.StreamHandler", "formatter": "sederhana"},
+}
+_root_handlers = ["console"]
+if _FROZEN or os.environ.get("ARKAS_BRIDGE_DATA_DIR"):
+    _handlers_log["berkas"] = {
+        "class": "logging.handlers.RotatingFileHandler",
+        "filename": str(LOGS_DIR / "app.log"),
+        "maxBytes": 2_000_000,
+        "backupCount": 3,
+        "encoding": "utf-8",
+        "formatter": "sederhana",
+    }
+    _root_handlers = ["berkas"]
 
 LOGGING = {
     "version": 1,
@@ -157,12 +186,10 @@ LOGGING = {
     "formatters": {
         "sederhana": {"format": "[{asctime}] {levelname} {name}: {message}", "style": "{"},
     },
-    "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "sederhana"},
-    },
-    "root": {"handlers": ["console"], "level": "INFO"},
+    "handlers": _handlers_log,
+    "root": {"handlers": _root_handlers, "level": "INFO"},
     "loggers": {
-        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
-        "bridge": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "django.request": {"handlers": _root_handlers, "level": "ERROR", "propagate": False},
+        "bridge": {"handlers": _root_handlers, "level": "INFO", "propagate": False},
     },
 }

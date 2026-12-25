@@ -990,3 +990,32 @@ details.diff pre { background: var(--surface-2); border: 1px solid var(--line); 
   .rekon-summary-grid { grid-template-columns: 1fr; }
   .rekon-preview-frame { min-height: 420px; height: 70vh; }
 }
+
+/* ---------- Wizard awal & konfigurasi ARKAS ---------- */
+.setup-wrap {
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 34px 20px 60px;
+  background: var(--login-bg); position: relative;
+}
+.setup-card {
+  width: 100%; max-width: 760px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 18px; padding: 30px 30px 26px; box-shadow: var(--shadow-lg);
+}
+.setup-card .logo { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 19px; margin-bottom: 6px; color: var(--ink); }
+.setup-card .logo .mark {
+  width: 38px; height: 38px; flex: 0 0 38px; border-radius: 11px; background: var(--mark-bg);
+  display: grid; place-items: center; font-size: 17px; color: var(--mark-ink); font-weight: 800;
+}
+.setup-card .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 20px; }
+.setup-card .btn-block { width: 100%; padding: 10px 14px; margin-top: 6px; }
+.setup-step { font-size: 13.5px; margin: 18px 0 12px; color: var(--ink); font-weight: 700; }
+.setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.input-with-btn { display: flex; gap: 8px; align-items: stretch; }
+.input-with-btn .input { flex: 1; min-width: 0; }
+.input-with-btn .btn { flex: 0 0 auto; white-space: nowrap; }
+.checkbox-row { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.checkbox-row input { width: 16px; height: 16px; }
+@media (max-width: 640px) {
+  .setup-card { padding: 22px 18px 20px; }
+  .setup-grid { grid-template-columns: 1fr; }
+  .input-with-btn { flex-direction: column; }
+}

@@ -1,0 +1,129 @@
+{% load static %}<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Persiapan Awal - ARKAS Bridge</title>
+  <link rel="icon" href="data:,">
+  <script>
+    (function () {
+      try {
+        var k = "arkas-bridge-theme";
+        var t = localStorage.getItem(k);
+        if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'bridge/app.css' %}">
+</head>
+<body>
+<div class="setup-wrap">
+  <button class="icon-btn login-theme-toggle" type="button" role="switch" aria-checked="false" data-theme-toggle aria-label="Ubah mode terang atau gelap" title="Ganti mode tampilan">
+    <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path></svg>
+    <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+  </button>
+  <div class="setup-card">
+    <div class="logo"><span class="mark">A</span> ARKAS Bridge</div>
+    <div class="sub">Persiapan awal - buat akun Admin pertama dan hubungkan database ARKAS. Cukup sekali, tanpa terminal.</div>
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-error mb-16">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <form method="post" novalidate id="form-setup">
+      {% csrf_token %}
+      <h3 class="setup-step">1. Akun Administrator</h3>
+      <div class="setup-grid">
+        <div class="field">
+          <label for="{{ form.nama.id_for_label }}">{{ form.nama.label }}</label>
+          {{ form.nama }}{{ form.nama.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+          {{ form.username }}{{ form.username.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+          {{ form.email }}{{ form.email.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+          {{ form.password1 }}
+          <span class="helptext">{{ form.password1.help_text }}</span>
+          {{ form.password1.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+          {{ form.password2 }}{{ form.password2.errors }}
+        </div>
+      </div>
+
+      <h3 class="setup-step">2. Database ARKAS</h3>
+      <div class="note mb-16">
+        Siapkan file <strong>arkas.db</strong> dan kunci dekripsi ARKAS (<code>ARKAS_DB_KEY</code>).
+        Jika di komputer ini terpasang aplikasi ARKAS, lokasinya biasanya sudah terisi otomatis
+        (<code>%APPDATA%\Arkas\arkas.db</code>). Untuk komputer tanpa ARKAS, arahkan ke file salinan Anda.
+        Kunci dapat diminta kepada admin/pengelola ARKAS sekolah.
+      </div>
+      <div id="arkas-fields">
+        <div class="field">
+          <label for="{{ form.arkas_db_file.id_for_label }}">{{ form.arkas_db_file.label }}</label>
+          <div class="input-with-btn">
+            {{ form.arkas_db_file }}
+            <button class="btn" type="button" id="btn-pilih-arkas">Cari file...</button>
+          </div>
+          <span class="helptext">{{ form.arkas_db_file.help_text }}</span>
+          {{ form.arkas_db_file.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form.arkas_db_key.id_for_label }}">{{ form.arkas_db_key.label }}</label>
+          {{ form.arkas_db_key }}
+          <span class="helptext">{{ form.arkas_db_key.help_text }}</span>
+          {{ form.arkas_db_key.errors }}
+        </div>
+      </div>
+      <div class="field">
+        <label class="checkbox-row">{{ form.lewati_arkas }} <span>{{ form.lewati_arkas.label }}</span></label>
+        <span class="helptext">{{ form.lewati_arkas.help_text }}</span>
+      </div>
+
+      <button class="btn btn-primary btn-block" type="submit" id="btn-setup">Simpan &amp; Lanjutkan</button>
+    </form>
+  </div>
+  <p class="login-foot">ARKAS Bridge - baca-saja data ARKAS - aman &amp; lokal</p>
+</div>
+<script>
+(function () {
+  var cocok = document.getElementById("id_lewati_arkas");
+  var fields = document.getElementById("arkas-fields");
+  function atur() {
+    if (!cocok || !fields) return;
+    fields.style.display = cocok.checked ? "none" : "";
+  }
+  if (cocok) { cocok.addEventListener("change", atur); atur(); }
+  var tombol = document.getElementById("btn-pilih-arkas");
+  if (tombol) {
+    tombol.addEventListener("click", function () {
+      tombol.disabled = true;
+      tombol.textContent = "Membuka dialog...";
+      fetch("{% url 'bridge:setup_pilih_file' %}")
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.path) {
+            var input = document.getElementById("id_arkas_db_file");
+            if (input) input.value = d.path;
+          }
+        })
+        .catch(function () {})
+        .finally(function () { tombol.disabled = false; tombol.textContent = "Cari file..."; });
+    });
+  }
+})();
+</script>
+<script src="{% static 'bridge/app-ui.js' %}"></script>
+</body>
+</html>

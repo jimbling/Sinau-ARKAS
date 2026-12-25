@@ -9,13 +9,49 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 - **Rekap pagu vs realisasi** per tahun, sumber dana, dan kelompok.
 - **Cetak BEND26** (F4/Folio portrait 216×330 mm, 2 slip transaksi per halaman — atas & bawah) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
 - **Rekonsiliasi** (menu **Anggaran**): Form Rekapitulasi BOS, BA Rekonsiliasi, dan BAP Pemeriksaan Kas + Register untuk bulanan maupun **Rekonsiliasi Akhir Tahun**, semuanya F4 216×330 mm dengan pratinjau PDF di halaman, data otomatis dari BKU/transaksi, serta penyesuaian manual per periode (lihat §7a).
-- **Akun & hak akses**: akun pertama dibuat lewat `manage.py buat_pengguna`; selanjutnya Administrator dapat menambah, mengubah, menonaktifkan akun, dan mereset kata sandi lewat menu **Kelola Akun** (`/akun/kelola/`), sedangkan setiap pengguna dapat mengganti nama, email, dan kata sandi sendiri di **Akun Saya** (`/akun/`).
+- **Akun & hak akses**: akun pertama dibuat lewat wizard persiapan awal (`/mulai/`) pada aplikasi terpaket, atau `manage.py buat_pengguna` pada instalasi source; selanjutnya Administrator dapat menambah, mengubah, menonaktifkan akun, dan mereset kata sandi lewat menu **Kelola Akun** (`/akun/kelola/`), sedangkan setiap pengguna dapat mengganti nama, email, dan kata sandi sendiri di **Akun Saya** (`/akun/`).
 
 > **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
 
 ---
 
-## 1. Prasyarat (Windows native)
+## 0. Unduhan & pemasangan cepat (pengguna Windows)
+
+Unduh rilis terbaru di halaman **[GitHub Releases](https://github.com/jimbling/Sinau-ARKAS/releases)**:
+
+| Berkas | Kegunaan |
+|---|---|
+| `ARKAS-Bridge-Setup-<versi>.exe` | Installer per-user (tanpa admin): Next → Next → Finish |
+| `ARKAS-Bridge-Portable-<versi>.zip` | Versi portable: ekstrak lalu jalankan `ARKASBridge.exe` |
+| `SHA256SUMS.txt` | Checksum SHA-256 berkas rilis |
+
+**Tidak perlu memasang Python, PostgreSQL, pgAdmin, atau aplikasi ARKAS.** Yang perlu disiapkan hanya:
+
+1. Windows 10/11 64-bit + Microsoft Edge (bawaan Windows) untuk cetak PDF.
+2. File **`arkas.db`** hasil salinan/instalasi ARKAS.
+3. Kunci dekripsi ARKAS (**`ARKAS_DB_KEY`**), diminta kepada admin/pengelola ARKAS sekolah atau disalin dari `.env` instalasi ARKAS Bridge lama.
+
+Langkah setelah double-click installer:
+
+1. Klik **Next → Next → Finish**. Aplikasi berjalan di tray dan membuka browser.
+   > Installer belum ditandatangani sertifikat komersial; bila SmartScreen muncul, pilih **More info → Run anyway**.
+2. Wizard **Persiapan Awal**: buat akun Admin, pilih file `arkas.db` (ada tombol **Cari file...**), isi kunci ARKAS, lalu **Simpan & Lanjutkan**.
+3. Periksa ringkasan **Sinkronisasi ARKAS** → **Konfirmasi & Terapkan**. Selesai.
+
+Catatan pemakaian:
+
+- **Port web** default `http://127.0.0.1:2667`. Bila port itu sedang dipakai aplikasi lain, ARKAS Bridge otomatis memilih port bebas berikutnya dan membuka alamat yang benar.
+- **Data aplikasi** (database PostgreSQL, cadangan, log) disimpan di `%LOCALAPPDATA%\ARKAS Bridge` (installed) atau folder `data\` (portable) dan **tidak dihapus saat uninstall**. Klik kanan ikon tray → **Keluar** sebelum uninstall/upgrade.
+- **Komputer tanpa ARKAS**: saat ada Pergeseran/Perubahan atau transaksi baru di ARKAS, salin ulang `arkas.db` (+ `-wal`/`-shm` bila ada) dari komputer sumber, timpa file di PC ARKAS Bridge, lalu klik **Sinkronisasi ARKAS**.
+- **Koneksi ARKAS** (lokasi file + kunci) juga dapat diubah di menu **Pengaturan**.
+- Ikon tray menyediakan **Buka ARKAS Bridge**, **Cadangkan Database**, **Buka Folder Data/Log**, dan **Keluar**.
+- Panduan build & rilis pengembang: [`docs/PANDUAN-BUILD.md`](docs/PANDUAN-BUILD.md).
+
+---
+
+## 1. Prasyarat (Windows native — dari source/pengembang)
+
+> Bagian 1–12 di bawah untuk menjalankan/mengembangkan dari kode sumber. Pengguna akhir cukup memakai installer/portable di bagian 0.
 
 - Python 3.13 atau lebih baru (64-bit, mis. 3.13/3.14) + `py` launcher
 - PostgreSQL 17 (service berjalan di `127.0.0.1:5432`), database `arkas_bridge` dan role `arkas_bridge` sudah dibuat
@@ -60,7 +96,8 @@ Contoh lengkap ada di `.env.example`.
 
 ## 4. Menjalankan aplikasi
 
-Cara termudah: klik dua kali **`jalankan.bat`** (migrasi + collectstatic + Waitress di `http://127.0.0.1:8000`).
+- Cara tercepat untuk pengguna akhir: pakai **installer** atau **portable ZIP** dari GitHub Releases (lihat bagian 0 di atas) — tanpa Python/PostgreSQL.
+- Cara termudah dari source: klik dua kali **`jalankan.bat`** (migrasi + collectstatic + Waitress di `http://127.0.0.1:8000`).
 
 Atau manual:
 
@@ -92,7 +129,7 @@ Buat pengguna:
 .venv\Scripts\python.exe manage.py buat_pengguna --username admin --nama "Administrator" --peran admin
 ```
 
-Kata sandi diminta secara interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada. Akun pertama tidak bisa dibuat dari web karena halaman pengelolaan sendiri butuh login.
+Kata sandi diminta secara interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada. Pada aplikasi terpaket (installer/portable), akun Admin pertama dibuat lewat wizard `/mulai/`; pada instalasi source, CLI ini tetap tersedia.
 
 ### 5.2 Kelola akun lewat web
 
@@ -240,9 +277,12 @@ Remove-Item Env:PGPASSWORD
 
 Cadangkan juga `.env` di tempat aman terpisah (berisi kunci dekripsi ARKAS).
 
+Pada aplikasi terpaket (installer/portable), menu tray **Cadangkan Database** sekaligus menjalankan `--backup` dan menyimpan hasil ke `%LOCALAPPDATA%\ARKAS Bridge\backups` (installed) atau `data\backups` (portable); 15 cadangan terbaru disimpan otomatis.
+
 ## 9. Catatan keamanan
 
 - `.env` berisi `DB_PASSWORD` dan `ARKAS_DB_KEY`; file ini sudah masuk `.gitignore`. Batasi izin baca folder proyek (NTFS) hanya untuk akun Windows yang menjalankan aplikasi.
+- Pada aplikasi terpaket, `config.json` di folder data menyimpan `secret_key`, kata sandi PostgreSQL internal, serta lokasi + kunci ARKAS. Batasi akses folder data (`%LOCALAPPDATA%\ARKAS Bridge` atau folder `data\` portable) hanya untuk akun Windows sekolah; jangan membagikan folder portable beserta folder `data\`-nya.
 - Jalankan dengan `DJANGO_DEBUG=0` dan `DJANGO_ALLOWED_HOSTS` yang spesifik.
 - Database ARKAS hanya dibaca melalui salinan snapshot dengan `sqlite3_open_v2` read-only; DLL SQLCipher (`vendor\sqlite3.dll`) adalah salinan dari ARKAS.
 - **Batasan wajib:** folder instalasi ARKAS asli, database ARKAS asli, dan kode sumber ARKAS **tidak pernah disentuh, diubah, atau ditulis** oleh aplikasi maupun pengujian. Aplikasi hanya menyalin snapshot untuk dibaca. Pengujian skenario pergeseran/perubahan memakai database dummy terpisah di `uji_data/arkas_dummy/` (salinan dari ARKAS yang dimodifikasi hanya pada dummy); database dummy diabaikan git dan tidak dipakai saat runtime normal.
@@ -268,8 +308,15 @@ C:\arkas-bridge\
 │  ├─ management\commands\ # sync_arkas, seed_kelompok, buat_pengguna, periksa_lingkungan
 │  └─ migrations\
 ├─ docs\rekon_plan.md       # rencana desain & aturan rekonsiliasi (ikut di-commit)
-├─ skrip\cadangkan_db.py   # backup pg_dump
-├─ vendor\sqlite3.dll      # DLL SQLCipher (salinan dari ARKAS)
+├─ docs\PANDUAN-BUILD.md    # panduan build installer/portable & rilis GitHub
+├─ launcher.py              # launcher desktop (PostgreSQL portable, Waitress, tray, backup)
+├─ installer\arkas_bridge.iss # skrip installer Inno Setup (per-user)
+├─ skrip\cadangkan_db.py    # backup pg_dump (mode source)
+├─ skrip\build_windows.ps1  # build PyInstaller + portable ZIP + installer + checksum
+├─ requirements-build.txt   # dependensi build (PyInstaller)
+├─ VERSION                  # nomor versi rilis
+├─ .github\workflows\build-release.yml # CI build + GitHub Release (tag v*)
+├─ vendor\sqlite3.dll       # DLL SQLCipher (salinan dari ARKAS)
 ├─ acuan\                  # file acuan lokal (tidak di-commit; diabaikan Git)
 ├─ snapshots\              # salinan sementara snapshot ARKAS (otomatis dihapus)
 ├─ staticfiles\            # hasil collectstatic (Whitenoise)

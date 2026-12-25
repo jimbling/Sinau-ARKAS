@@ -17,7 +17,7 @@
       <dl class="kv">
         <dt>Database ARKAS</dt><dd class="mono" style="word-break:break-all">{{ info.db_file }} {% if info.db_ada %}<span class="badge badge-ok">ada</span>{% else %}<span class="badge badge-danger">tidak ditemukan</span>{% endif %}</dd>
         <dt>Library SQLCipher</dt><dd class="mono" style="word-break:break-all">{{ info.dll|default:"—" }} {% if info.dll_ada %}<span class="badge badge-ok">ada</span>{% else %}<span class="badge badge-danger">tidak ada</span>{% endif %}</dd>
-        <dt>Kunci dekripsi</dt><dd>{% if info.key_ok %}<span class="badge badge-ok">diatur di .env</span>{% else %}<span class="badge badge-danger">belum diatur</span>{% endif %}</dd>
+        <dt>Kunci dekripsi</dt><dd>{% if info.key_ok %}<span class="badge badge-ok">tersimpan</span>{% else %}<span class="badge badge-danger">belum diatur</span>{% endif %}</dd>
         <dt>Data lokal</dt><dd>{{ jumlah_versi }} versi anggaran · {{ jumlah_transaksi }} transaksi ARKAS aktif</dd>
       </dl>
       <div class="note mt-12">

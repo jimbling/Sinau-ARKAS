@@ -1,4 +1,39 @@
-# Panduan Instalasi ARKAS Bridge di Komputer Lain
+# Panduan Instalasi ARKAS Bridge
+
+## A. Cara mudah untuk pengguna Windows (installer / portable)
+
+Pengguna akhir **tidak perlu memasang Python, PostgreSQL, pgAdmin, psql, atau aplikasi ARKAS**. Semua dependensi sudah dibundel di installer.
+
+1. Buka **GitHub Releases**: <https://github.com/jimbling/Sinau-ARKAS/releases>.
+2. Unduh salah satu:
+   - **`ARKAS-Bridge-Setup-<versi>.exe`** — installer per-user (tanpa admin/UAC): Next → Next → Finish.
+   - **`ARKAS-Bridge-Portable-<versi>.zip`** — ekstrak ke satu folder, lalu jalankan `ARKASBridge.exe`.
+3. Siapkan:
+   - file **`arkas.db`** (salinan dari komputer yang memasang ARKAS, atau dari `%APPDATA%\Arkas\arkas.db` bila ARKAS ada di komputer yang sama), dan
+   - kunci dekripsi ARKAS **`ARKAS_DB_KEY`** — minta kepada admin/pengelola ARKAS sekolah atau salin dari `.env` instalasi ARKAS Bridge lama (simpan di media aman, jangan dikirim lewat chat publik).
+4. Jalankan aplikasi. Browser terbuka otomatis ke wizard **Persiapan Awal**:
+   - isi akun Admin (nama, nama pengguna, sandi),
+   - pilih lokasi `arkas.db` (tombol **Cari file...**) dan isi kunci ARKAS,
+   - klik **Simpan & Lanjutkan** → periksa ringkasan → **Konfirmasi & Terapkan**.
+   Bila file/kunci belum siap, centang **Atur koneksi ARKAS nanti**; koneksi dapat diatur kemudian di menu **Pengaturan**.
+5. Aplikasi berjalan di tray. Klik kanan ikon **A** di kanan bawah untuk **Buka ARKAS Bridge**, **Cadangkan Database**, **Buka Folder Data/Log**, atau **Keluar**.
+
+> **Catatan SmartScreen:** installer belum ditandatangani sertifikat komersial. Bila Windows menampilkan peringatan, klik **Informasi selengkapnya → Jalankan saja**. Anda juga dapat memverifikasi unduhan dengan `Get-FileHash .\ARKAS-Bridge-Setup-<versi>.exe -Algorithm SHA256` dan mencocokkannya dengan `SHA256SUMS.txt`.
+
+Catatan:
+
+- **Port web** default `http://127.0.0.1:2667`. Bila 2667 sedang dipakai aplikasi lain (mis. layanan sekolah lain), aplikasi otomatis memilih port bebas berikutnya dan membuka alamat yang benar.
+- **Data** tersimpan di `%LOCALAPPDATA%\ARKAS Bridge` (installed) atau folder `data\` (portable), tidak dihapus saat uninstall. Sebelum uninstall, klik kanan ikon tray → **Keluar** terlebih dahulu.
+- **Komputer tanpa ARKAS**: setiap ada Pergeseran/Perubahan/transaksi baru di ARKAS, salin ulang `arkas.db` (+ `-wal`/`-shm` bila ada) dari komputer sumber, timpa file lama, lalu klik **Sinkronisasi ARKAS**.
+- **Auto-start Windows** aktif secara bawaan (opsional saat instalasi) dan berjalan di tray tanpa membuka browser.
+- **Cetak PDF** memakai Microsoft Edge yang sudah ada di Windows 10/11.
+- Panduan build & rilis pengembang: [`docs/PANDUAN-BUILD.md`](docs/PANDUAN-BUILD.md).
+
+---
+
+## B. Panduan teknis — instalasi dari source (pengembang/teknisi)
+
+Bagian di bawah ini untuk menjalankan ARKAS Bridge langsung dari kode sumber (butuh Python + PostgreSQL).
 
 Panduan ini untuk menyiapkan ARKAS Bridge dari nol di komputer Windows lain (clone dari GitHub), termasuk aplikasi pendamping dan data ARKAS yang perlu disiapkan. Repositori: <https://github.com/jimbling/Sinau-ARKAS>.
 

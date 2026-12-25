@@ -8,12 +8,12 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model, update_session_auth_hash
+from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Max, Q, Sum
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -22,15 +22,17 @@ from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import arkas_sync
-from .akun import boleh_kelola_akun, label_peran, peran_pengguna
+from . import arkas_sync, runtime_config
+from .akun import boleh_kelola_akun, label_peran, pastikan_grup, peran_pengguna
 from .arkas_reader import ArkasError
+from .dialog import pilih_file_arkas
 from .forms import (
     REKON_BARIS_BELANJA,
     REKON_OV_ANGKA,
     REKON_OV_TANGGAL,
     REKON_OV_TEKS,
     AkunSayaForm,
+    ArkasConfigForm,
     GantiSandiForm,
     MappingForm,
     PenggunaBaruForm,
@@ -40,6 +42,7 @@ from .forms import (
     ResetSandiForm,
     SaldoAwalForm,
     SetoranForm,
+    SetupWizardForm,
     TerimaDanaForm,
     TransaksiArkassEditForm,
     TransaksiLokalForm,
@@ -126,6 +129,96 @@ def _wajib_boleh_ubah(request) -> bool:
         return True
     messages.error(request, "Anda tidak memiliki hak untuk melakukan aksi ini (hanya Admin/Bendahara).")
     return False
+
+
+# ---------------------------------------------------------------------------
+# Wizard awal instalasi & pemilih file ARKAS
+# ---------------------------------------------------------------------------
+def _arkas_default_path() -> str:
+    bawaan = os.path.join(os.environ.get("APPDATA", str(os.path.expanduser("~"))), "Arkas", "arkas.db")
+    if os.path.isfile(bawaan):
+        return bawaan
+    return bawaan
+
+
+def setup(request):
+    """Wizard awal: buat Admin pertama + atur lokasi/kunci ARKAS."""
+    User = get_user_model()
+    if User.objects.exists():
+        return redirect("bridge:dashboard" if request.user.is_authenticated else "bridge:login")
+
+    if request.method == "POST":
+        form = SetupWizardForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
+            nama_depan, nama_belakang = "", ""
+            nama_pengguna = (data.get("nama") or "").strip().split(" ", 1)
+            if nama_pengguna and nama_pengguna[0]:
+                nama_depan = nama_pengguna[0]
+                nama_belakang = nama_pengguna[1] if len(nama_pengguna) > 1 else ""
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=data["username"],
+                    email=data.get("email") or "",
+                    password=data["password1"],
+                    first_name=nama_depan,
+                    last_name=nama_belakang,
+                )
+                user.is_superuser = True
+                user.is_staff = True
+                user.save(update_fields=["is_superuser", "is_staff"])
+                pastikan_grup()
+            if not data.get("lewati_arkas"):
+                runtime_config.simpan_arkas_config(data["arkas_db_file"], data["arkas_db_key"])
+            catat_audit(user, "AKUN_TAMBAH", "User", str(user.pk), "Akun Admin pertama dibuat melalui wizard awal.", {})
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            if data.get("lewati_arkas"):
+                messages.info(request, "Akun Admin berhasil dibuat. Atur lokasi dan kunci ARKAS di menu Pengaturan.")
+                return redirect("bridge:pengaturan")
+            try:
+                batch = arkas_sync.mulai_sync(user)
+                if batch.status == "MENUNGGU_KONFIRMASI":
+                    messages.warning(
+                        request,
+                        "Data ARKAS berhasil dibaca. Periksa ringkasan sinkronisasi lalu klik Konfirmasi & Terapkan.",
+                    )
+                elif batch.status == "TIDAK_ADA_PERUBAHAN":
+                    messages.info(request, batch.pesan or "Data ARKAS sudah sama.")
+                else:
+                    messages.success(request, batch.pesan or "Sinkronisasi ARKAS selesai.")
+            except Exception as exc:  # noqa: BLE001
+                log.exception("Sync awal melalui wizard gagal")
+                messages.warning(request, f"Akun dibuat, tetapi sinkronisasi awal gagal: {exc}")
+            return redirect("bridge:sinkron")
+    else:
+        file_awal = runtime_config.baca_config().get("arkas_db_file") or settings.ARKAS_DB_FILE or _arkas_default_path()
+        form = SetupWizardForm(
+            initial={
+                "arkas_db_file": file_awal,
+                "arkas_db_key": runtime_config.baca_config().get("arkas_db_key") or settings.ARKAS_DB_KEY or "",
+            }
+        )
+    return render(
+        request,
+        "bridge/setup.html",
+        {
+            "form": form,
+            "judul": "Persiapan Awal",
+            "port_web": runtime_config.baca_config().get("web_port", runtime_config.PORT_WEB_UTAMA),
+        },
+    )
+
+
+def setup_pilih_file(request):
+    """Buka dialog file Windows untuk memilih arkas.db (hanya lokal)."""
+    if not get_user_model().objects.exists():
+        boleh = True
+    else:
+        boleh = request.user.is_authenticated and boleh_ubah(request.user)
+    if not boleh:
+        return JsonResponse({"ok": False, "pesan": "Tidak diizinkan."}, status=403)
+    path = pilih_file_arkas()
+    return JsonResponse({"ok": bool(path), "path": path})
 
 
 # ---------------------------------------------------------------------------
@@ -2231,17 +2324,57 @@ def audit_list(request):
 @login_required
 def pengaturan(request):
     profil = ProfilSekolah.ambil()
+    arkas_form = ArkasConfigForm(
+        initial={
+            "arkas_db_file": settings.ARKAS_DB_FILE or "",
+            "arkas_db_key": settings.ARKAS_DB_KEY or "",
+        }
+    )
     if request.method == "POST":
         if not _wajib_boleh_ubah(request):
             return redirect("bridge:pengaturan")
-        form = ProfilForm(request.POST)
-        if form.is_valid():
-            for field in ("nama", "kecamatan", "tempat_ttd", "label_lembar", "sub_kegiatan", "kegiatan"):
-                setattr(profil, field, form.cleaned_data[field])
-            profil.save()
-            catat_audit(request.user, "PENGATURAN_UBAH", "ProfilSekolah", profil.pk, "Pengaturan profil & cetak diperbarui.", {})
-            messages.success(request, "Pengaturan disimpan. Pengaturan cetak tidak ditimpa oleh sync.")
-            return redirect("bridge:pengaturan")
+        if request.POST.get("aksi") == "arkas":
+            arkas_form = ArkasConfigForm(request.POST)
+            if arkas_form.is_valid():
+                file_db = arkas_form.cleaned_data["arkas_db_file"]
+                kunci = arkas_form.cleaned_data["arkas_db_key"]
+                ok, pesan = runtime_config.uji_koneksi_arkas(file_db, kunci)
+                if not ok:
+                    arkas_form.add_error("arkas_db_key", f"Koneksi ARKAS gagal: {pesan}")
+                    messages.error(request, f"Koneksi ARKAS gagal: {pesan}")
+                elif request.POST.get("uji") == "1":
+                    messages.success(request, f"Tes koneksi berhasil: {pesan}")
+                else:
+                    runtime_config.simpan_arkas_config(file_db, kunci)
+                    catat_audit(
+                        request.user,
+                        "PENGATURAN_UBAH",
+                        "ArkasConfig",
+                        "",
+                        "Lokasi/kunci database ARKAS diperbarui.",
+                        {"arkas_db_file": file_db},
+                    )
+                    messages.success(request, "Konfigurasi ARKAS disimpan. Silakan lakukan sinkronisasi untuk menarik data terbaru.")
+                    return redirect("bridge:pengaturan")
+            form = ProfilForm(
+                initial={
+                    "nama": profil.nama,
+                    "kecamatan": profil.kecamatan,
+                    "tempat_ttd": profil.tempat_ttd,
+                    "label_lembar": profil.label_lembar,
+                    "sub_kegiatan": profil.sub_kegiatan,
+                    "kegiatan": profil.kegiatan,
+                }
+            )
+        else:
+            form = ProfilForm(request.POST)
+            if form.is_valid():
+                for field in ("nama", "kecamatan", "tempat_ttd", "label_lembar", "sub_kegiatan", "kegiatan"):
+                    setattr(profil, field, form.cleaned_data[field])
+                profil.save()
+                catat_audit(request.user, "PENGATURAN_UBAH", "ProfilSekolah", profil.pk, "Pengaturan profil & cetak diperbarui.", {})
+                messages.success(request, "Pengaturan disimpan. Pengaturan cetak tidak ditimpa oleh sync.")
+                return redirect("bridge:pengaturan")
     else:
         form = ProfilForm(
             initial={
@@ -2254,7 +2387,18 @@ def pengaturan(request):
             }
         )
     penjab = list(PenjabTahun.objects.order_by("-tahun"))
-    return render(request, "bridge/pengaturan.html", {"form": form, "profil": profil, "penjab": penjab, "judul": "Pengaturan"})
+    return render(
+        request,
+        "bridge/pengaturan.html",
+        {
+            "form": form,
+            "arkas_form": arkas_form,
+            "arkas_info": _info_arkas(),
+            "profil": profil,
+            "penjab": penjab,
+            "judul": "Pengaturan",
+        },
+    )
 
 
 # ---------------------------------------------------------------------------

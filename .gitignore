@@ -21,3 +21,10 @@ acuan/
 *.sqlite
 *.sqlite3
 *.dump
+
+# artefak build installer/portable (tidak pernah di-commit)
+build/
+dist/
+build_cache/
+*.spec
+data-dev/

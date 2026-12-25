@@ -1,0 +1,55 @@
+ARKAS Bridge - Third-Party Notices
+==================================
+
+ARKAS Bridge dibangun dengan komponen pihak ketiga berikut. Salinan lisensi
+paket Python (bila tersedia) ikut tersimpan di folder metadata paket pada
+aplikasi terpaket.
+
+PostgreSQL 17 (server portable + utilitas initdb/pg_ctl/pg_dump)
+----------------------------------------------------------------
+PostgreSQL Database Management System
+(formerly known as Postgres, then as Postgres95)
+
+Portions Copyright (c) 1996-2025, PostgreSQL Global Development Group
+Portions Copyright (c) 1994, The Regents of the University of California
+
+Permission to use, copy, modify, and distribute this software and its
+documentation for any purpose, without fee, and without a written agreement
+is hereby granted, provided that the above copyright notice and this
+paragraph and the following two paragraphs appear in all copies.
+
+IN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR
+DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING
+LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS
+DOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF
+THE POSSIBILITY OF SUCH DAMAGE.
+
+THE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS FOR A PARTICULAR PURPOSE. THE SOFTWARE PROVIDED HEREUNDER IS
+ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
+PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+
+Python, Django, dan paket Python lain
+-------------------------------------
+- Python (PSF License Version 2) - https://docs.python.org/3/license.html
+- Django (BSD-3-Clause) - https://github.com/django/django/blob/main/LICENSE
+- psycopg / psycopg-binary (LGPL-3.0) - https://www.psycopg.org/psycopg3/docs/basic/license.html
+- Waitress (ZPL-2.1) - https://github.com/Pylons/waitress/blob/main/LICENSE.txt
+- WhiteNoise (MIT) - https://github.com/evansd/whitenoise/blob/main/LICENSE
+- python-dotenv (BSD-3-Clause) - https://github.com/theskumar/python-dotenv/blob/main/LICENSE
+- Playwright for Python (Apache-2.0) - https://github.com/microsoft/playwright-python/blob/main/LICENSE
+- pystray (LGPL-3.0) - https://github.com/moses-palmer/pystray/blob/master/LICENSE
+- Pillow (HPND) - https://github.com/python-pillow/Pillow/blob/main/LICENSE
+- PyInstaller (GPL-2.0 dengan pengecualian bootloader) - https://pyinstaller.org/en/stable/license.html
+
+SQLCipher (vendor/sqlite3.dll)
+------------------------------
+DLL SQLCipher disediakan dari aplikasi ARKAS dan dipakai hanya untuk membaca
+salinan snapshot database ARKAS secara read-only. SQLCipher adalah perangkat
+lunak open source dengan lisensi BSD-style; lihat https://www.zetetic.net/sqlcipher/license/.
+
+Microsoft Edge
+--------------
+Pembuatan PDF memakai Microsoft Edge yang sudah terpasang di Windows melalui
+Playwright. Edge tidak dibundel dalam paket ini.

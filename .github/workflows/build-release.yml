@@ -1,0 +1,56 @@
+name: Build Windows Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Siapkan Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          architecture: "x64"
+
+      - name: Buat virtualenv & pasang dependensi build
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --disable-pip-version-check -q -r requirements-build.txt
+
+      - name: Pasang Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build aplikasi + installer + portable
+        shell: pwsh
+        run: ./skrip/build_windows.ps1 -SkipPip
+
+      - name: Simpan artefak build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARKAS-Bridge-Windows
+          path: |
+            dist/release/ARKAS-Bridge-Setup-*.exe
+            dist/release/ARKAS-Bridge-Portable-*.zip
+            dist/release/SHA256SUMS.txt
+
+      - name: Terbitkan GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/release/ARKAS-Bridge-Setup-*.exe
+            dist/release/ARKAS-Bridge-Portable-*.zip
+            dist/release/SHA256SUMS.txt
+          generate_release_notes: true

@@ -63,5 +63,64 @@
       </div>
     </div>
   </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Koneksi Database ARKAS</div></div>
+    <div class="card-body">
+      <div class="note mb-16">
+        Untuk komputer tanpa aplikasi ARKAS terpasang, salin <code>arkas.db</code> terbaru dari komputer sumber
+        lalu timpa file di lokasi ini dan klik <strong>Sinkronisasi ARKAS</strong>.
+        Status: file {% if arkas_info.db_ada %}<strong>ditemukan</strong>{% else %}<strong>belum ditemukan</strong>{% endif %},
+        kunci {% if arkas_info.key_ok %}<strong>tersimpan</strong>{% else %}<strong>belum diisi</strong>{% endif %}.
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="aksi" value="arkas">
+        {% for f in arkas_form %}
+          <div class="field">
+            <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+            {% if f.name == "arkas_db_file" %}
+              <div class="input-with-btn">
+                {{ f }}
+                <button class="btn" type="button" id="btn-pilih-arkas-set">Cari file...</button>
+              </div>
+            {% else %}
+              {{ f }}
+            {% endif %}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+            {{ f.errors }}
+          </div>
+        {% endfor %}
+        {% if boleh_ubah %}
+          <div class="rekon-form-actions">
+            <button class="btn btn-primary" type="submit">Simpan Koneksi ARKAS</button>
+            <button class="btn" type="submit" name="uji" value="1">Tes Koneksi</button>
+          </div>
+        {% else %}
+          <div class="note">Hanya Admin/Bendahara yang dapat mengubah koneksi ARKAS.</div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
 </div>
+<script>
+(function () {
+  var tombol = document.getElementById("btn-pilih-arkas-set");
+  if (!tombol) return;
+  tombol.addEventListener("click", function () {
+    tombol.disabled = true;
+    tombol.textContent = "Membuka dialog...";
+    fetch("{% url 'bridge:setup_pilih_file' %}")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.path) {
+          var input = document.getElementById("id_arkas_db_file");
+          if (input) input.value = d.path;
+        }
+      })
+      .catch(function () {})
+      .finally(function () { tombol.disabled = false; tombol.textContent = "Cari file..."; });
+  });
+})();
+</script>
 {% endblock %}

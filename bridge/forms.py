@@ -1,11 +1,13 @@
 import calendar
 import copy
+import os
 from datetime import date
 
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 
+from . import runtime_config
 from .akun import peran_pengguna, pisah_nama, terapkan_peran
 from .mapping import BULAN_ID, format_rupiah
 from .models import KelompokBelanja, ProfilSekolah, RekonPeriode, SumberDana, Transaksi
@@ -1059,3 +1061,115 @@ class RekonPeriodeForm(forms.ModelForm):
         if commit:
             obj.save()
         return obj
+
+# ---------------------------------------------------------------------------
+# Wizard awal (instalasi baru) & konfigurasi ARKAS
+# ---------------------------------------------------------------------------
+class SetupWizardForm(_StylableForm):
+    nama = forms.CharField(
+        label="Nama lengkap Admin",
+        max_length=150,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+    )
+    username = forms.CharField(
+        label="Nama pengguna Admin",
+        max_length=150,
+        widget=forms.TextInput(attrs={"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false"}),
+    )
+    email = forms.EmailField(label="Email (opsional)", max_length=254, required=False)
+    password1 = forms.CharField(
+        label="Kata sandi Admin",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=HELP_SANDI,
+    )
+    password2 = forms.CharField(
+        label="Ulangi kata sandi Admin",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    arkas_db_file = forms.CharField(
+        label="Lokasi file arkas.db",
+        max_length=500,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        help_text="Bawaan: %APPDATA%\\Arkas\\arkas.db. Klik Cari file bila arkas.db disimpan di folder lain.",
+    )
+    arkas_db_key = forms.CharField(
+        label="Kunci dekripsi ARKAS (ARKAS_DB_KEY)",
+        max_length=255,
+        required=False,
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "off"}, render_value=True),
+        help_text="Minta kepada admin/pengelola ARKAS sekolah atau salin dari .env instalasi lama.",
+    )
+    lewati_arkas = forms.BooleanField(
+        label="Atur koneksi ARKAS nanti",
+        required=False,
+        help_text="Centang bila file arkas.db atau kuncinya belum tersedia; dapat diatur lagi di menu Pengaturan.",
+    )
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Nama pengguna sudah dipakai.")
+        return username
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("password1") or ""
+        p2 = cleaned.get("password2") or ""
+        if p1 and p2 and p1 != p2:
+            self.add_error("password2", "Kedua kata sandi tidak sama.")
+        if p1 and not self.errors.get("password1"):
+            calon = User(username=cleaned.get("username") or "", email=cleaned.get("email") or "")
+            try:
+                password_validation.validate_password(p1, calon)
+            except forms.ValidationError as exc:
+                self.add_error("password1", exc)
+        if cleaned.get("lewati_arkas"):
+            cleaned["arkas_db_file"] = ""
+            cleaned["arkas_db_key"] = ""
+            return cleaned
+        file_db = (cleaned.get("arkas_db_file") or "").strip()
+        kunci = (cleaned.get("arkas_db_key") or "").strip()
+        if not file_db and not kunci:
+            self.add_error("arkas_db_file", "Isi lokasi arkas.db dan kuncinya, atau centang 'Atur koneksi ARKAS nanti'.")
+        else:
+            ok, pesan = runtime_config.uji_koneksi_arkas(file_db, kunci)
+            if not ok:
+                self.add_error("arkas_db_key", f"Koneksi ARKAS gagal: {pesan}")
+        cleaned["arkas_db_file"] = file_db
+        cleaned["arkas_db_key"] = kunci
+        return cleaned
+
+
+class ArkasConfigForm(_StylableForm):
+    arkas_db_file = forms.CharField(
+        label="Lokasi file arkas.db",
+        max_length=500,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        help_text="Bawaan: %APPDATA%\\Arkas\\arkas.db. Untuk komputer tanpa ARKAS, arahkan ke file salinan Anda.",
+    )
+    arkas_db_key = forms.CharField(
+        label="Kunci dekripsi ARKAS (ARKAS_DB_KEY)",
+        max_length=255,
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "off"}, render_value=True),
+        help_text="Kunci statis dari aplikasi ARKAS; disimpan lokal di komputer ini dan tidak ditampilkan di log.",
+    )
+
+    def clean_arkas_db_file(self):
+        nilai = (self.cleaned_data.get("arkas_db_file") or "").strip()
+        if not nilai:
+            raise forms.ValidationError("Lokasi arkas.db wajib diisi.")
+        if not os.path.isfile(nilai):
+            raise forms.ValidationError(f"File arkas.db tidak ditemukan: {nilai}")
+        return nilai
+
+    def clean_arkas_db_key(self):
+        nilai = (self.cleaned_data.get("arkas_db_key") or "").strip()
+        if not nilai:
+            raise forms.ValidationError("Kunci dekripsi ARKAS wajib diisi.")
+        return nilai
