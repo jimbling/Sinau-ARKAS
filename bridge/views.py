@@ -8,6 +8,7 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -22,10 +23,16 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import arkas_sync
+from .akun import boleh_kelola_akun, label_peran, peran_pengguna
 from .arkas_reader import ArkasError
 from .forms import (
+    AkunSayaForm,
+    GantiSandiForm,
     MappingForm,
+    PenggunaBaruForm,
+    PenggunaUbahForm,
     ProfilForm,
+    ResetSandiForm,
     SaldoAwalForm,
     SetoranForm,
     TerimaDanaForm,
@@ -2169,3 +2176,211 @@ def pengaturan(request):
         )
     penjab = list(PenjabTahun.objects.order_by("-tahun"))
     return render(request, "bridge/pengaturan.html", {"form": form, "profil": profil, "penjab": penjab, "judul": "Pengaturan"})
+
+
+# ---------------------------------------------------------------------------
+# Akun pengguna
+# ---------------------------------------------------------------------------
+def _wajib_admin(request):
+    if boleh_kelola_akun(request.user):
+        return None
+    messages.error(request, "Hanya Administrator yang dapat mengelola akun pengguna.")
+    return redirect("bridge:akun_saya")
+
+
+def _konteks_akun_saya(request, form_akun=None, form_sandi=None) -> dict:
+    user = request.user
+    return {
+        "judul": "Akun Saya",
+        "form_akun": form_akun
+        or AkunSayaForm(user=user, initial={"nama": user.get_full_name(), "email": user.email}),
+        "form_sandi": form_sandi or GantiSandiForm(user),
+        "peran_kode": peran_pengguna(user),
+        "peran_label": label_peran(user),
+    }
+
+
+@login_required
+def akun_saya(request):
+    user = request.user
+    if request.method == "POST":
+        form = AkunSayaForm(request.POST, user=user)
+        if form.is_valid():
+            sebelum = {"nama": user.get_full_name(), "email": user.email}
+            form.save()
+            sesudah = {"nama": user.get_full_name(), "email": user.email}
+            if sebelum != sesudah:
+                catat_audit(
+                    request.user,
+                    "AKUN_UBAH",
+                    "User",
+                    user.pk,
+                    "Profil akun sendiri diperbarui.",
+                    {"sebelum": sebelum, "sesudah": sesudah},
+                )
+                messages.success(request, "Profil akun berhasil diperbarui.")
+            else:
+                messages.info(request, "Tidak ada perubahan pada profil akun.")
+            return redirect("bridge:akun_saya")
+        return render(request, "bridge/akun_saya.html", _konteks_akun_saya(request, form_akun=form))
+    return render(request, "bridge/akun_saya.html", _konteks_akun_saya(request))
+
+
+@require_POST
+@login_required
+def akun_ganti_sandi(request):
+    form = GantiSandiForm(request.user, request.POST)
+    if form.is_valid():
+        form.save()
+        update_session_auth_hash(request, form.user)
+        catat_audit(
+            request.user,
+            "AKUN_SANDI",
+            "User",
+            request.user.pk,
+            "Kata sandi akun sendiri diganti.",
+            {},
+        )
+        messages.success(request, "Kata sandi berhasil diganti. Sesi Anda saat ini tetap aktif.")
+        return redirect("bridge:akun_saya")
+    return render(request, "bridge/akun_saya.html", _konteks_akun_saya(request, form_sandi=form))
+
+
+@login_required
+def akun_list(request):
+    tolak = _wajib_admin(request)
+    if tolak:
+        return tolak
+    User = get_user_model()
+    pengguna = list(User.objects.prefetch_related("groups").order_by("username"))
+    daftar = [
+        {"user": u, "peran": peran_pengguna(u), "peran_label": label_peran(u)}
+        for u in pengguna
+    ]
+    konteks = {
+        "daftar": daftar,
+        "total": len(pengguna),
+        "jumlah_aktif": sum(1 for u in pengguna if u.is_active),
+        "jumlah_admin": sum(1 for r in daftar if r["peran"] == "admin"),
+        "judul": "Kelola Akun",
+    }
+    return render(request, "bridge/akun_list.html", konteks)
+
+
+@login_required
+def akun_baru(request):
+    tolak = _wajib_admin(request)
+    if tolak:
+        return tolak
+    if request.method == "POST":
+        form = PenggunaBaruForm(request.POST)
+        if form.is_valid():
+            pengguna = form.save()
+            catat_audit(
+                request.user,
+                "PENGGUNA_TAMBAH",
+                "User",
+                pengguna.pk,
+                f"Akun '{pengguna.username}' dibuat ({label_peran(pengguna)}).",
+                {"username": pengguna.username, "peran": peran_pengguna(pengguna)},
+            )
+            messages.success(request, f"Akun '{pengguna.username}' berhasil dibuat.")
+            return redirect("bridge:akun_list")
+    else:
+        form = PenggunaBaruForm()
+    return render(request, "bridge/akun_form.html", {"form": form, "mode": "baru", "judul": "Tambah Akun"})
+
+
+@login_required
+def akun_ubah(request, pk: int):
+    tolak = _wajib_admin(request)
+    if tolak:
+        return tolak
+    User = get_user_model()
+    target = get_object_or_404(User, pk=pk)
+    kunci = target.pk == request.user.pk
+    sebelum = {
+        "nama": target.get_full_name(),
+        "email": target.email,
+        "peran": peran_pengguna(target),
+        "aktif": target.is_active,
+    }
+    if request.method == "POST":
+        form = PenggunaUbahForm(request.POST, instance=target, kunci_peran=kunci)
+        if form.is_valid():
+            pengguna = form.save()
+            sesudah = {
+                "nama": pengguna.get_full_name(),
+                "email": pengguna.email,
+                "peran": peran_pengguna(pengguna),
+                "aktif": pengguna.is_active,
+            }
+            perubahan = {
+                k: {"dari": sebelum[k], "ke": sesudah[k]}
+                for k in sebelum
+                if sebelum[k] != sesudah[k]
+            }
+            if perubahan:
+                catat_audit(
+                    request.user,
+                    "PENGGUNA_UBAH",
+                    "User",
+                    pengguna.pk,
+                    f"Akun '{pengguna.username}' diperbarui.",
+                    {"username": pengguna.username, "perubahan": perubahan},
+                )
+                messages.success(request, f"Akun '{pengguna.username}' berhasil diperbarui.")
+            else:
+                messages.info(request, "Tidak ada perubahan pada akun.")
+            return redirect("bridge:akun_list")
+    else:
+        form = PenggunaUbahForm(instance=target, kunci_peran=kunci)
+    return render(
+        request,
+        "bridge/akun_form.html",
+        {
+            "form": form,
+            "mode": "ubah",
+            "target": target,
+            "kunci_peran": kunci,
+            "judul": f"Ubah Akun — {target.username}",
+        },
+    )
+
+
+@login_required
+def akun_reset_sandi(request, pk: int):
+    tolak = _wajib_admin(request)
+    if tolak:
+        return tolak
+    User = get_user_model()
+    target = get_object_or_404(User, pk=pk)
+    if request.method == "POST":
+        form = ResetSandiForm(target, request.POST)
+        if form.is_valid():
+            form.save()
+            if target.pk == request.user.pk:
+                update_session_auth_hash(request, target)
+            catat_audit(
+                request.user,
+                "PENGGUNA_SANDI",
+                "User",
+                target.pk,
+                f"Kata sandi akun '{target.username}' direset oleh Administrator.",
+                {"username": target.username},
+            )
+            messages.success(request, f"Kata sandi akun '{target.username}' berhasil direset.")
+            return redirect("bridge:akun_list")
+    else:
+        form = ResetSandiForm(target)
+    return render(
+        request,
+        "bridge/akun_sandi_admin.html",
+        {
+            "form": form,
+            "target": target,
+            "peran_label": label_peran(target),
+            "adalah_saya": target.pk == request.user.pk,
+            "judul": f"Reset Kata Sandi — {target.username}",
+        },
+    )

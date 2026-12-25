@@ -1,9 +1,12 @@
 """Buat pengguna aplikasi beserta grup RBAC.
 
 Peran:
-  admin      -> superuser (akses penuh + Django admin)
+  admin      -> superuser (akses penuh + Django admin + kelola akun)
   bendahara  -> grup "Bendahara": sync, mapping, simpan transaksi, cetak, pengaturan
   pimpinan   -> grup "Pimpinan": hanya melihat (read-only)
+
+Akun pertama (bootstrap) dibuat lewat perintah ini; selanjutnya akun dapat
+dikelola lewat halaman web Kelola Akun (Administrator) dan Akun Saya.
 
 Contoh:
     python manage.py buat_pengguna --username bendahara --nama "Rekha" --peran bendahara
@@ -11,10 +14,9 @@ Contoh:
 from getpass import getpass
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand, CommandError
 
-PERAN = ("admin", "bendahara", "pimpinan")
+from bridge.akun import PERAN, pisah_nama, terapkan_peran
 
 
 class Command(BaseCommand):
@@ -49,30 +51,10 @@ class Command(BaseCommand):
             raise CommandError("Kata sandi minimal 8 karakter.")
         user.set_password(password)
         if options["nama"]:
-            bagian = options["nama"].split(" ", 1)
-            user.first_name = bagian[0]
-            user.last_name = bagian[1] if len(bagian) > 1 else ""
+            user.first_name, user.last_name = pisah_nama(options["nama"])
         user.email = options["email"] or user.email
         user.is_active = True
-        if peran == "admin":
-            user.is_superuser = True
-            user.is_staff = True
-        else:
-            user.is_superuser = False
-            user.is_staff = False
         user.save()
-
-        # Grup & permission
-        for nama_grup in ("Bendahara", "Pimpinan"):
-            Group.objects.get_or_create(name=nama_grup)
-        user.groups.clear()
-        if peran == "bendahara":
-            grup = Group.objects.get(name="Bendahara")
-            # Semua permission aplikasi bridge (kecuali hapus audit) untuk grup Bendahara
-            perms = Permission.objects.filter(content_type__app_label="bridge").exclude(codename__startswith="delete_auditlog")
-            grup.permissions.set(perms)
-            user.groups.add(grup)
-        elif peran == "pimpinan":
-            user.groups.add(Group.objects.get(name="Pimpinan"))
+        terapkan_peran(user, peran)
 
         self.stdout.write(self.style.SUCCESS(f"Pengguna '{username}' ({peran}) siap."))

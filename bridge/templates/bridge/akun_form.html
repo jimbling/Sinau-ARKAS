@@ -1,0 +1,114 @@
+{% extends "bridge/base.html" %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:akun_list' %}">← Kembali ke Kelola Akun</a>
+  {% if mode == "ubah" %}<a class="btn" href="{% url 'bridge:akun_reset_sandi' target.pk %}">Reset Kata Sandi</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="form-shell">
+  <div class="card form-main">
+    <div class="card-head">
+      <div>
+        <div class="title">{% if mode == "baru" %}Tambah Akun Baru{% else %}Ubah Akun{% endif %}</div>
+        <div class="sub">
+          {% if mode == "baru" %}Buat akun pengguna baru; peran menentukan hak akses di aplikasi.{% else %}Perbarui identitas, email, peran, atau status akun <strong>{{ target.username }}</strong>.{% endif %}
+        </div>
+      </div>
+      {% if mode == "ubah" and target.pk == request.user.pk %}<span class="badge badge-primary">Akun Anda</span>{% endif %}
+    </div>
+    <div class="card-body">
+      {% if mode == "ubah" and target.pk == request.user.pk %}
+        <div class="note note-info mb-16">Anda sedang mengubah akun sendiri. Peran dan status aktif dikunci agar Anda tidak terkunci dari sistem.</div>
+      {% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+        <div class="form-grid">
+          {% if mode == "baru" %}
+            <div class="field">
+              <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+              {{ form.username }}
+              <span class="helptext">Dipakai saat login; huruf, angka, dan @ . + - _.</span>
+              {{ form.username.errors }}
+            </div>
+          {% else %}
+            <div class="field">
+              <label>Nama pengguna</label>
+              <input class="input" type="text" value="{{ target.username }}" readonly disabled>
+              <span class="helptext">Nama pengguna (identitas login) tidak diubah.</span>
+            </div>
+          {% endif %}
+          <div class="field">
+            <label for="{{ form.nama.id_for_label }}">{{ form.nama.label }}</label>
+            {{ form.nama }}
+            {% if form.nama.help_text %}<span class="helptext">{{ form.nama.help_text }}</span>{% endif %}
+            {{ form.nama.errors }}
+          </div>
+          <div class="field">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% if form.email.help_text %}<span class="helptext">{{ form.email.help_text }}</span>{% endif %}
+            {{ form.email.errors }}
+          </div>
+          <div class="field">
+            <label for="{{ form.peran.id_for_label }}">{{ form.peran.label }}</label>
+            {{ form.peran }}
+            {% if form.peran.help_text %}<span class="helptext">{{ form.peran.help_text }}</span>{% endif %}
+            {{ form.peran.errors }}
+          </div>
+          {% if mode == "ubah" %}
+            <div class="field full">
+              <div class="checkbox-row">
+                {{ form.is_active }}
+                <label for="{{ form.is_active.id_for_label }}" style="margin:0">{{ form.is_active.label }}</label>
+              </div>
+              {% if form.is_active.help_text %}<span class="helptext">{{ form.is_active.help_text }}</span>{% endif %}
+              {{ form.is_active.errors }}
+            </div>
+          {% endif %}
+        </div>
+
+        {% if mode == "baru" %}
+          <div class="form-section" style="margin-top:6px">
+            <div class="section-title">Kata sandi awal</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+                {{ form.password1 }}
+                {% if form.password1.help_text %}<span class="helptext">{{ form.password1.help_text }}</span>{% endif %}
+                {{ form.password1.errors }}
+              </div>
+              <div class="field">
+                <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+                {{ form.password2 }}
+                {% if form.password2.help_text %}<span class="helptext">{{ form.password2.help_text }}</span>{% endif %}
+                {{ form.password2.errors }}
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{% if mode == "baru" %}Buat Akun{% else %}Simpan Perubahan{% endif %}</button>
+          <a class="btn" href="{% url 'bridge:akun_list' %}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <aside class="form-side">
+    <div class="side-card">
+      <div class="side-title">Keterangan peran</div>
+      <dl class="side-kv">
+        <dt>Admin</dt><dd>Akses penuh + kelola akun</dd>
+        <dt>Bendahara</dt><dd>Sync, transaksi, cetak, pengaturan</dd>
+        <dt>Pimpinan</dt><dd>Hanya melihat</dd>
+      </dl>
+    </div>
+    <div class="side-note">
+      Akun tidak dapat dihapus dari halaman ini; nonaktifkan akun agar tidak bisa login sementara riwayat dan jejak audit tetap tersimpan.
+      {% if mode == "ubah" %}<br><br>Butuh mengganti kata sandi pengguna? Gunakan tombol <strong>Reset Kata Sandi</strong> di atas.{% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

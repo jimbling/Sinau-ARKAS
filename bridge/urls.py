@@ -39,5 +39,11 @@ urlpatterns = [
     path("cetak/bend26/pratinjau/", views.cetak_preview, name="cetak_preview"),
     path("cetak/bend26/pdf/", views.cetak_pdf, name="cetak_pdf"),
     path("audit/", views.audit_list, name="audit_list"),
+    path("akun/", views.akun_saya, name="akun_saya"),
+    path("akun/sandi/", views.akun_ganti_sandi, name="akun_ganti_sandi"),
+    path("akun/kelola/", views.akun_list, name="akun_list"),
+    path("akun/kelola/baru/", views.akun_baru, name="akun_baru"),
+    path("akun/kelola/<int:pk>/ubah/", views.akun_ubah, name="akun_ubah"),
+    path("akun/kelola/<int:pk>/sandi/", views.akun_reset_sandi, name="akun_reset_sandi"),
     path("pengaturan/", views.pengaturan, name="pengaturan"),
 ]

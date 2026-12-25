@@ -1,0 +1,69 @@
+{% extends "bridge/base.html" %}
+{% block title %}Akun Saya{% endblock %}
+{% block content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Profil Akun</div>
+        <div class="sub">Nama dan email untuk akun <strong>{{ request.user.username }}</strong>.</div>
+      </div>
+      <span class="badge {% if peran_kode == 'admin' %}badge-primary{% elif peran_kode == 'bendahara' %}badge-info{% else %}badge-muted{% endif %}">{{ peran_label }}</span>
+    </div>
+    <div class="card-body">
+      <dl class="kv mb-16">
+        <dt>Nama pengguna</dt><dd class="mono">{{ request.user.username }}</dd>
+        <dt>Peran</dt><dd>{{ peran_label }}{% if peran_kode == 'pimpinan' %} (hanya melihat){% endif %}</dd>
+        <dt>Terakhir masuk</dt><dd>{% if request.user.last_login %}{{ request.user.last_login|date:"d/m/Y H:i" }}{% else %}—{% endif %}</dd>
+      </dl>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form_akun.non_field_errors %}{{ form_akun.non_field_errors }}{% endif %}
+        <div class="field">
+          <label for="{{ form_akun.nama.id_for_label }}">{{ form_akun.nama.label }}</label>
+          {{ form_akun.nama }}
+          {% if form_akun.nama.help_text %}<span class="helptext">{{ form_akun.nama.help_text }}</span>{% endif %}
+          {{ form_akun.nama.errors }}
+        </div>
+        <div class="field">
+          <label for="{{ form_akun.email.id_for_label }}">{{ form_akun.email.label }}</label>
+          {{ form_akun.email }}
+          {% if form_akun.email.help_text %}<span class="helptext">{{ form_akun.email.help_text }}</span>{% endif %}
+          {{ form_akun.email.errors }}
+        </div>
+        <div class="note mb-16">Nama pengguna (username) adalah identitas login dan tidak diubah dari halaman ini.</div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Simpan Profil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Ganti Kata Sandi</div>
+        <div class="sub">Masukkan kata sandi saat ini untuk menyimpan kata sandi baru.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% if form_sandi.non_field_errors %}{{ form_sandi.non_field_errors }}{% endif %}
+      <form method="post" action="{% url 'bridge:akun_ganti_sandi' %}" novalidate>
+        {% csrf_token %}
+        {% for f in form_sandi %}
+          <div class="field">
+            <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+            {{ f.errors }}
+          </div>
+        {% endfor %}
+        <div class="note mb-16">Setelah kata sandi diganti, sesi login Anda saat ini tetap aktif; perangkat lain yang memakai akun ini akan diminta masuk ulang.</div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Ganti Kata Sandi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

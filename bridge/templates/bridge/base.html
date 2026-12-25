@@ -51,6 +51,8 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></symbol>
   <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
 </svg>
 
 <div class="scroll-progress no-print" aria-hidden="true"><span data-scroll-progress></span></div>
@@ -74,13 +76,13 @@
     </div>
 
     {% firstof request.user.get_full_name request.user.username as nama_pengguna %}
-    <div class="profile-card">
+    <a class="profile-card" href="{% url 'bridge:akun_saya' %}" title="Akun Saya — ubah profil &amp; kata sandi">
       <span class="avatar" aria-hidden="true">{{ nama_pengguna|slice:":2"|upper }}</span>
       <span class="profile-text">
         <span class="user-name" title="{{ nama_pengguna }}">{{ nama_pengguna }}</span>
         <span class="user-role">{% if request.user.is_superuser %}Administrator{% elif boleh_ubah %}Bendahara{% else %}Pimpinan (lihat saja){% endif %}</span>
       </span>
-    </div>
+    </a>
 
     <nav class="nav" aria-label="Menu aplikasi">
       <div class="nav-group">Pemantauan</div>
@@ -128,6 +130,18 @@
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg>
         <span class="nav-label">Pengaturan</span>
       </a>
+
+      <div class="nav-group">Akun</div>
+      <a href="{% url 'bridge:akun_saya' %}" class="{% if url_name == 'akun_saya' or url_name == 'akun_ganti_sandi' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"></use></svg>
+        <span class="nav-label">Akun Saya</span>
+      </a>
+      {% if request.user.is_superuser %}
+      <a href="{% url 'bridge:akun_list' %}" class="{% if url_name == 'akun_list' or url_name == 'akun_baru' or url_name == 'akun_ubah' or url_name == 'akun_reset_sandi' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"></use></svg>
+        <span class="nav-label">Kelola Akun</span>
+      </a>
+      {% endif %}
     </nav>
 
     <div class="side-foot">

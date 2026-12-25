@@ -1,0 +1,56 @@
+{% extends "bridge/base.html" %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:akun_list' %}">← Kembali ke Kelola Akun</a>
+{% endblock %}
+{% block content %}
+<div class="form-shell">
+  <div class="card form-main">
+    <div class="card-head">
+      <div>
+        <div class="title">Reset Kata Sandi</div>
+        <div class="sub">Atur kata sandi baru untuk akun <strong>{{ target.username }}</strong> tanpa perlu mengetahui kata sandi lama.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% if adalah_saya %}
+        <div class="note note-warn mb-16">Anda sedang mereset kata sandi akun sendiri. Sesi login Anda saat ini tetap aktif setelah kata sandi disimpan.</div>
+      {% else %}
+        <div class="note mb-16">Setelah kata sandi direset, pengguna akan keluar dari sesi lama dan harus masuk memakai kata sandi baru.</div>
+      {% endif %}
+      {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for f in form %}
+          <div class="field">
+            <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+            {{ f.errors }}
+          </div>
+        {% endfor %}
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Simpan Kata Sandi Baru</button>
+          <a class="btn" href="{% url 'bridge:akun_list' %}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <aside class="form-side">
+    <div class="side-card">
+      <div class="side-title">Akun yang direset</div>
+      <dl class="side-kv">
+        <dt>Nama</dt><dd>{{ target.get_full_name|default:target.username }}</dd>
+        <dt>Username</dt><dd class="mono">{{ target.username }}</dd>
+        <dt>Email</dt><dd>{{ target.email|default:"—" }}</dd>
+        <dt>Peran</dt><dd>{{ peran_label }}</dd>
+        <dt>Status</dt><dd>{% if target.is_active %}Aktif{% else %}Nonaktif{% endif %}</dd>
+      </dl>
+    </div>
+    <div class="side-note">
+      Kata sandi minimal 8 karakter; tidak boleh seluruhnya angka, terlalu umum, atau terlalu mirip nama/username/email.
+    </div>
+  </aside>
+</div>
+{% endblock %}

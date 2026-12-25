@@ -231,9 +231,11 @@ Manual setara:
 
 ---
 
-## 8. Buat akun pengguna
+## 8. Buat akun pengguna & kelola akun
 
-Database baru belum punya akun. Buat minimal satu admin, lalu bendahara/pimpinan sesuai kebutuhan:
+### 8.1 Akun pertama (wajib lewat command line)
+
+Database baru belum punya akun, jadi buat minimal satu **Admin** lewat command line. Setelah itu akun bendahara/pimpinan dapat ditambahkan lewat web (atau tetap lewat CLI bila mau):
 
 ```powershell
 .venv\Scripts\python.exe manage.py buat_pengguna --username admin --nama "Administrator" --peran admin
@@ -241,13 +243,28 @@ Database baru belum punya akun. Buat minimal satu admin, lalu bendahara/pimpinan
 .venv\Scripts\python.exe manage.py buat_pengguna --username pimpinan --nama "Kepala Sekolah" --peran pimpinan
 ```
 
-Kata sandi diminta interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada.
+Kata sandi diminta interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada (tanpa `--peran`, peran akan mengikuti nilai default `bendahara` — sebutkan `--peran admin` bila ingin tetap Admin).
 
 | Peran | Hak |
 |---|---|
-| `admin` | Semua hak + Django admin |
+| `admin` | Semua hak + Django admin + kelola akun |
 | `bendahara` | Sync ARKAS, mapping, simpan/ubah/hapus transaksi lokal, pengaturan, cetak |
 | `pimpinan` | Hanya melihat (read-only) |
+
+### 8.2 Kelola akun lewat web (setelah login)
+
+- **Akun Saya** (`/akun/`, semua peran; klik kartu profil di sidebar):
+  ganti nama lengkap, email sendiri, dan ganti kata sandi sendiri (perlu kata sandi saat ini; sesi di perangkat lain akan berakhir).
+- **Kelola Akun** (`/akun/kelola/`, hanya Admin):
+  daftar akun; **Tambah Akun** (username, nama, email, peran, sandi awal); **Ubah** (nama, email, peran, aktif/nonaktif); **Reset Sandi** pengguna lain tanpa mengetahui sandi lamanya.
+- Username tidak diubah; akun tidak dihapus melainkan dinonaktifkan agar jejak audit tetap utuh. Admin tidak dapat menurunkan peran/menonaktifkan akunnya sendiri dari halaman Ubah.
+- Semua perubahan akun tercatat di Audit Log (`AKUN_UBAH`, `AKUN_SANDI`, `PENGGUNA_TAMBAH`, `PENGGUNA_UBAH`, `PENGGUNA_SANDI`) tanpa menyimpan kata sandi.
+
+Bila akun terkunci atau sandi hilang: minta Admin lain melakukan **Reset Sandi** lewat **Kelola Akun**, atau jalankan dari CLI:
+
+```powershell
+.venv\Scripts\python.exe manage.py buat_pengguna --username admin --ubah --peran admin
+```
 
 ---
 
@@ -294,7 +311,7 @@ Remove-Item Env:PGPASSWORD
 - [ ] `.env` berisi `DJANGO_SECRET_KEY`, `DB_PASSWORD`, `ARKAS_DB_KEY` (bukan contoh)
 - [ ] `.venv\Scripts\python.exe manage.py periksa_lingkungan` → semua `[ OK ]`
 - [ ] `jalankan.bat` membuka <http://127.0.0.1:8000>
-- [ ] Bisa login; akun admin/bendahara/pimpinan sudah dibuat
+- [ ] Bisa login; akun Admin pertama dibuat lewat CLI, akun lain dapat ditambah lewat **Kelola Akun**
 - [ ] Sinkronisasi ARKAS berhasil dan Dashboard menampilkan data
 - [ ] Menu **Penatausahaan** (`/bku/`) menampilkan 2027+ dan arsip 2024–2026
 - [ ] Pratinjau/Cetak BEND26 berfungsi (PDF otomatis atau simpan sebagai PDF)
@@ -316,7 +333,7 @@ Remove-Item Env:PGPASSWORD
 | `Gagal membuat PDF otomatis (Edge/Chrome ...)` | Pasang Edge/Chrome, set `BEND26_BROWSER_CHANNEL=msedge`, atau pakai tombol **Cetak** → *Simpan sebagai PDF*. |
 | `Address already in use` saat `jalankan.bat` | Port 8000 dipakai proses lain. Tutup instance lama atau jalankan `waitress-serve.exe --listen=127.0.0.1:8001 config.wsgi:application`. |
 | Halaman error setelah `git pull` | Jalankan `jalankan.bat` (otomatis `migrate` + `collectstatic`) atau `.venv\Scripts\python.exe manage.py migrate`. |
-| Tidak bisa login / lupa sandi | `.venv\Scripts\python.exe manage.py buat_pengguna --username admin --ubah --peran admin` (isi sandi baru). |
+| Tidak bisa login / lupa sandi | Minta Admin lain membuka **Kelola Akun → Reset Sandi**, atau jalankan `.venv\Scripts\python.exe manage.py buat_pengguna --username admin --ubah --peran admin` (isi sandi baru). |
 | Lupa `DJANGO_SECRET_KEY`/`DB_PASSWORD`/`ARKAS_DB_KEY` | Ambil dari cadangan `.env` komputer lama. Kunci ARKAS bersifat statis untuk instalasi ARKAS tersebut. |
 
 Aturan keamanan singkat: jangan commit `.env`; batasi izin baca folder proyek; jangan pernah mengarahkan operasi tulis ke `C:\Program Files\ARKAS` atau `%APPDATA%\Arkas\arkas.db`; database dummy pengujian hanya di `uji_data\` (diabaikan git).

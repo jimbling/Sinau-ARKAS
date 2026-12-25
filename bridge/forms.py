@@ -1,22 +1,41 @@
 import calendar
 
 from django import forms
+from django.contrib.auth import get_user_model, password_validation
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 
+from .akun import peran_pengguna, pisah_nama, terapkan_peran
 from .mapping import BULAN_ID, format_rupiah
 from .models import KelompokBelanja, ProfilSekolah, SumberDana, Transaksi
 from .pajak import PAJAK_FIELDS, aturan_pajak, deskripsi_aturan_pajak, hitung_pajak_otomatis, total_pajak
 from .services import kelompok_untuk_kode, peta_kelompok_override, rapbs_induk_bulanan
 
+User = get_user_model()
+
+PILIHAN_PERAN = [
+    ("admin", "Admin — akses penuh + kelola akun"),
+    ("bendahara", "Bendahara — sync, transaksi, cetak, pengaturan"),
+    ("pimpinan", "Pimpinan — hanya melihat"),
+]
+HELP_SANDI = (
+    "Minimal 8 karakter; tidak boleh seluruhnya angka, terlalu umum, "
+    "atau terlalu mirip nama/username/email."
+)
+
+
+def _beri_gaya(form) -> None:
+    for field in form.fields.values():
+        css = "input"
+        if isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
+            css = ""
+        existing = field.widget.attrs.get("class", "")
+        field.widget.attrs["class"] = (existing + " " + css).strip()
+
 
 class _StylableForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for nama, field in self.fields.items():
-            css = "input"
-            if isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
-                css = ""
-            existing = field.widget.attrs.get("class", "")
-            field.widget.attrs["class"] = (existing + " " + css).strip()
+        _beri_gaya(self)
 
 
 class RapbsIndukSelect(forms.Select):
@@ -551,3 +570,227 @@ class ProfilForm(_StylableForm):
     label_lembar = forms.CharField(label="Label lembar BEND26", max_length=32)
     sub_kegiatan = forms.CharField(label="Sub kegiatan (teks BEND26)", max_length=200)
     kegiatan = forms.CharField(label="Kegiatan (teks BEND26)", max_length=200)
+
+
+# ---------------------------------------------------------------------------
+# Akun pengguna
+# ---------------------------------------------------------------------------
+class AkunSayaForm(_StylableForm):
+    """Ubah nama lengkap dan email akun sendiri."""
+
+    nama = forms.CharField(
+        label="Nama lengkap",
+        max_length=150,
+        required=False,
+        help_text="Ditampilkan di sidebar, audit log, dan sebagai identitas akun.",
+        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+    )
+    email = forms.EmailField(
+        label="Email",
+        max_length=254,
+        required=False,
+        help_text="Opsional; tidak dipakai untuk login.",
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and self.user is not None:
+            if User.objects.filter(email__iexact=email).exclude(pk=self.user.pk).exists():
+                raise forms.ValidationError("Email sudah dipakai akun lain.")
+        return email
+
+    def save(self):
+        self.user.first_name, self.user.last_name = pisah_nama(self.cleaned_data.get("nama") or "")
+        self.user.email = self.cleaned_data.get("email") or ""
+        self.user.save(update_fields=["first_name", "last_name", "email"])
+        return self.user
+
+
+class GantiSandiForm(PasswordChangeForm):
+    """Ganti kata sandi akun sendiri (wajib kata sandi saat ini)."""
+
+    old_password = forms.CharField(
+        label="Kata sandi saat ini",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "autofocus": True}),
+    )
+    new_password1 = forms.CharField(
+        label="Kata sandi baru",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=HELP_SANDI,
+    )
+    new_password2 = forms.CharField(
+        label="Ulangi kata sandi baru",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _beri_gaya(self)
+
+
+class PenggunaBaruForm(forms.ModelForm):
+    """Administrator membuat akun pengguna baru."""
+
+    nama = forms.CharField(
+        label="Nama lengkap",
+        max_length=150,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    email = forms.EmailField(
+        label="Email",
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(attrs={"autocomplete": "off"}),
+    )
+    peran = forms.ChoiceField(label="Peran", choices=PILIHAN_PERAN, initial="bendahara")
+    password1 = forms.CharField(
+        label="Kata sandi awal",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text=HELP_SANDI,
+    )
+    password2 = forms.CharField(
+        label="Ulangi kata sandi awal",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    class Meta:
+        model = User
+        fields = ["username"]
+        widgets = {
+            "username": forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
+        }
+        labels = {"username": "Nama pengguna"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _beri_gaya(self)
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if username and User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Nama pengguna sudah dipakai akun lain.")
+        return username
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Email sudah dipakai akun lain.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("password1") or ""
+        p2 = cleaned.get("password2") or ""
+        if p1 and p2 and p1 != p2:
+            self.add_error("password2", "Kata sandi tidak sama.")
+        elif p1:
+            calon = User(username=cleaned.get("username") or "", email=cleaned.get("email") or "")
+            calon.first_name, calon.last_name = pisah_nama(cleaned.get("nama") or "")
+            try:
+                password_validation.validate_password(p1, calon)
+            except forms.ValidationError as exc:
+                self.add_error("password1", exc)
+        return cleaned
+
+    def save(self, commit=True):
+        pengguna = super().save(commit=False)
+        pengguna.first_name, pengguna.last_name = pisah_nama(self.cleaned_data.get("nama") or "")
+        pengguna.email = self.cleaned_data.get("email") or ""
+        pengguna.is_active = True
+        if commit:
+            pengguna.set_password(self.cleaned_data["password1"])
+            pengguna.save()
+            terapkan_peran(pengguna, self.cleaned_data.get("peran") or "bendahara")
+        return pengguna
+
+
+class PenggunaUbahForm(forms.ModelForm):
+    """Administrator mengubah identitas, email, peran, dan status aktif akun."""
+
+    nama = forms.CharField(
+        label="Nama lengkap",
+        max_length=150,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    email = forms.EmailField(
+        label="Email",
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(attrs={"autocomplete": "off"}),
+    )
+    peran = forms.ChoiceField(label="Peran", choices=PILIHAN_PERAN)
+    is_active = forms.BooleanField(
+        label="Akun aktif",
+        required=False,
+        help_text="Hapus centang untuk menonaktifkan akun: tidak bisa login, riwayat & jejak audit tetap tersimpan.",
+    )
+
+    class Meta:
+        model = User
+        fields = ["is_active"]
+
+    def __init__(self, *args, kunci_peran=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kunci_peran = kunci_peran
+        if self.instance and self.instance.pk:
+            self.initial["nama"] = self.instance.get_full_name()
+            self.initial["peran"] = peran_pengguna(self.instance)
+        if kunci_peran:
+            # Akun sendiri: cegah admin menurunkan peran / menonaktifkan dirinya sampai terkunci.
+            self.initial["peran"] = "admin"
+            self.initial["is_active"] = True
+            self.fields["peran"].disabled = True
+            self.fields["is_active"].disabled = True
+            self.fields["peran"].help_text = "Peran akun sendiri dikunci agar tetap ada Administrator aktif."
+            self.fields["is_active"].help_text = "Akun yang sedang dipakai tidak dapat dinonaktifkan."
+        _beri_gaya(self)
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email and self.instance.pk:
+            if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+                raise forms.ValidationError("Email sudah dipakai akun lain.")
+        return email
+
+    def save(self, commit=True):
+        pengguna = super().save(commit=False)
+        pengguna.first_name, pengguna.last_name = pisah_nama(self.cleaned_data.get("nama") or "")
+        pengguna.email = self.cleaned_data.get("email") or ""
+        pengguna.is_active = True if self.kunci_peran else bool(self.cleaned_data.get("is_active"))
+        if commit:
+            pengguna.save()
+            peran = "admin" if self.kunci_peran else (self.cleaned_data.get("peran") or "pimpinan")
+            terapkan_peran(pengguna, peran)
+        return pengguna
+
+
+class ResetSandiForm(SetPasswordForm):
+    """Administrator mereset kata sandi pengguna tanpa perlu kata sandi lama."""
+
+    new_password1 = forms.CharField(
+        label="Kata sandi baru",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "autofocus": True}),
+        help_text=HELP_SANDI,
+    )
+    new_password2 = forms.CharField(
+        label="Ulangi kata sandi baru",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _beri_gaya(self)

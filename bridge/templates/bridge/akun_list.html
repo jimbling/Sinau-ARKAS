@@ -1,0 +1,79 @@
+{% extends "bridge/base.html" %}
+{% block title %}Kelola Akun{% endblock %}
+{% block topbar_actions %}
+  <a class="btn btn-primary" href="{% url 'bridge:akun_baru' %}">+ Tambah Akun</a>
+{% endblock %}
+{% block content %}
+<div class="grid cols-3">
+  <div class="stat stat-card">
+    <div class="stat-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Total Akun</div>
+      <div class="value">{{ total }}</div>
+      <div class="hint">terdaftar di aplikasi</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Akun Aktif</div>
+      <div class="value">{{ jumlah_aktif }}</div>
+      <div class="hint">dapat masuk ke aplikasi</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Administrator</div>
+      <div class="value">{{ jumlah_admin }}</div>
+      <div class="hint">dapat mengelola akun</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Daftar Akun ({{ total }})</div>
+      <div class="sub">Akun pertama dibuat lewat command line <code>manage.py buat_pengguna</code>; akun berikutnya dapat dikelola di halaman ini.</div>
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr><th>Pengguna</th><th>Email</th><th>Peran</th><th>Status</th><th>Terakhir masuk</th><th>Aksi</th></tr>
+        </thead>
+        <tbody>
+          {% for row in daftar %}
+            <tr>
+              <td>
+                <strong>{{ row.user.get_full_name|default:row.user.username }}</strong>
+                {% if row.user.pk == request.user.pk %}<span class="badge badge-primary">Anda</span>{% endif %}
+                <div class="sub mono">@{{ row.user.username }}</div>
+              </td>
+              <td>{{ row.user.email|default:"—" }}</td>
+              <td><span class="badge {% if row.peran == 'admin' %}badge-primary{% elif row.peran == 'bendahara' %}badge-info{% else %}badge-muted{% endif %}">{{ row.peran_label }}</span></td>
+              <td>{% if row.user.is_active %}<span class="badge badge-ok">Aktif</span>{% else %}<span class="badge badge-danger">Nonaktif</span>{% endif %}</td>
+              <td class="nowrap">{% if row.user.last_login %}{{ row.user.last_login|date:"d/m/Y H:i" }}{% else %}Belum pernah{% endif %}</td>
+              <td class="nowrap">
+                <div class="btn-group">
+                  <a class="btn btn-sm" href="{% url 'bridge:akun_ubah' row.user.pk %}">Ubah</a>
+                  <a class="btn btn-sm" href="{% url 'bridge:akun_reset_sandi' row.user.pk %}">Reset Sandi</a>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="empty">Belum ada akun. Buat akun pertama lewat command line: <code>python manage.py buat_pengguna --username admin --peran admin</code>.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <strong>Peran:</strong> Admin dapat mengelola akun dan pengaturan; Bendahara dapat sync, transaksi, cetak, dan pengaturan; Pimpinan hanya melihat.
+  Akun tidak dihapus, melainkan dinonaktifkan agar riwayat dan jejak audit tetap utuh.
+</div>
+{% endblock %}

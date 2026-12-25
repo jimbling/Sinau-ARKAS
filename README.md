@@ -8,6 +8,7 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 - **Versi anggaran** AWAL / PERGESERAN / PERUBAHAN dibaca dari ARKAS. Untuk tahun 2027+: versi terbaru yang **sudah disahkan** diutamakan; bila belum ada yang disahkan (masa review/uji coba), versi terbaru tetap dipakai dan ditandai belum disahkan. Versi lama otomatis nonaktif menjadi riwayat. Pergeseran lintas kelompok di sumber ditandai sebagai **anomali** (data tetap diimpor apa adanya).
 - **Rekap pagu vs realisasi** per tahun, sumber dana, dan kelompok.
 - **Cetak BEND26** (F4 portrait, 2 slip transaksi per halaman) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
+- **Akun & hak akses**: akun pertama dibuat lewat `manage.py buat_pengguna`; selanjutnya Administrator dapat menambah, mengubah, menonaktifkan akun, dan mereset kata sandi lewat menu **Kelola Akun** (`/akun/kelola/`), sedangkan setiap pengguna dapat mengganti nama, email, dan kata sandi sendiri di **Akun Saya** (`/akun/`).
 
 > **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
 
@@ -72,13 +73,15 @@ Agar bisa diakses komputer lain di LAN, ganti `--listen=127.0.0.1:8000` menjadi 
 
 ## 5. Akun & hak akses (RBAC)
 
-Semua halaman wajib login (`/masuk/`, keluar via tombol di pojok kanan atas).
+Semua halaman wajib login (`/masuk/`, keluar via tombol di pojok kiri bawah sidebar).
 
 | Peran | Hak |
 |---|---|
-| **Admin** (`admin`, superuser) | Semua hak + Django admin (`/admin/`) |
+| **Admin** (`admin`, superuser) | Semua hak + Django admin (`/admin/`) + kelola akun pengguna |
 | **Bendahara** (`bendahara`) | Sync ARKAS, ubah/hapus mapping, simpan/ubah/hapus transaksi lokal, tandai anomali, pengaturan, cetak |
 | **Pimpinan** (`pimpinan`) | Hanya melihat dashboard, pagu, transaksi, mapping, anomali, cetak, audit |
+
+### 5.1 Bootstrap lewat command line (akun pertama)
 
 Buat pengguna:
 
@@ -88,7 +91,21 @@ Buat pengguna:
 .venv\Scripts\python.exe manage.py buat_pengguna --username admin --nama "Administrator" --peran admin
 ```
 
-Kata sandi diminta secara interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada.
+Kata sandi diminta secara interaktif (minimal 8 karakter). Tambahkan `--ubah` untuk memperbarui pengguna yang sudah ada. Akun pertama tidak bisa dibuat dari web karena halaman pengelolaan sendiri butuh login.
+
+### 5.2 Kelola akun lewat web
+
+- **Akun Saya** (`/akun/`, semua peran) — kartu profil di sidebar juga mengarah ke halaman ini:
+  - ganti **nama lengkap** dan **email** sendiri (email tidak dipakai untuk login; tidak boleh sama dengan email akun lain);
+  - ganti **kata sandi** sendiri dengan memasukkan kata sandi saat ini, lalu sandi baru + ulangi. Sesi login saat ini tetap aktif, sesi di perangkat lain otomatis berakhir.
+- **Kelola Akun** (`/akun/kelola/`, menu hanya tampil untuk **Admin**):
+  - daftar akun: nama, username, email, peran, status Aktif/Nonaktif, terakhir masuk;
+  - **Tambah Akun** (username, nama, email, peran, kata sandi awal);
+  - **Ubah** nama, email, peran (Admin/Bendahara/Pimpinan), dan status aktif;
+  - **Reset Sandi** pengguna lain tanpa perlu mengetahui sandi lamanya (pengguna akan keluar dari sesi lama).
+- Pengamanan: username tidak diubah; akun tidak dihapus melainkan dinonaktifkan agar jejak audit tetap utuh; Admin tidak dapat menurunkan peran atau menonaktifkan akunnya sendiri dari form Ubah (mencegah terkunci dari sistem).
+- Validasi sandi memakai aturan Django (`AUTH_PASSWORD_VALIDATORS`): minimal 8 karakter, tidak seluruhnya angka, tidak terlalu umum, dan tidak terlalu mirip nama/username/email.
+- Semua perubahan akun tercatat di Audit Log: `AKUN_UBAH`, `AKUN_SANDI`, `PENGGUNA_TAMBAH`, `PENGGUNA_UBAH`, `PENGGUNA_SANDI` (tanpa pernah menyimpan kata sandi).
 
 ## 5a. Tampilan, mode gelap, dan navigasi
 - Seluruh halaman mendukung **light mode dan dark mode** secara penuh; pilihan tersimpan di `localStorage` browser. Tema awal mengikuti preferensi sistem, dan dapat diubah lewat sakelar **Mode Gelap** di bagian bawah sidebar atau di halaman masuk.
@@ -214,7 +231,7 @@ Cadangkan juga `.env` di tempat aman terpisah (berisi kunci dekripsi ARKAS).
 - Pengujian integrasi sinkronisasi memakai transaksi database yang di-rollback (atau database uji terpisah), sehingga PostgreSQL `arkas_bridge` milik pengguna tidak berubah. Hash file ARKAS asli diverifikasi identik sebelum dan sesudah pengujian.
 - Saat menyiapkan/menguji dummy, pastikan `ARKAS_DB_FILE` diarahkan ke file dummy hanya pada proses pengujian; jangan pernah mengarahkan operasi tulis ke database ARKAS asli.
 - Jangan memakai kredensial DB ARKAS, database `siakad`, atau akun Windows ARKAS untuk aplikasi ini.
-- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak, dan pengaturan.
+- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak, pengaturan, dan pengelolaan akun (perubahan peran/email/status, tambah akun, ganti/reset sandi — tanpa pernah menyimpan kata sandi).
 
 ## 10. Struktur folder
 
@@ -226,7 +243,7 @@ C:\arkas-bridge\
 │  ├─ mapping.py           # aturan 7 kelompok, format rupiah, terbilang
 │  ├─ arkas_reader.py      # baca snapshot SQLCipher via sqlite3.dll (ctypes)
 │  ├─ arkas_sync.py        # deteksi diff 2 tahap & penerapan
-│  ├─ services.py          # rekap pagu/realisasi, hard-block, slip BEND26
+│  ├─ services.py, akun.py # rekap pagu/realisasi, hard-block, BEND26; peran & helper akun
 │  ├─ views.py, forms.py, urls.py
 │  ├─ templates\bridge\    # seluruh halaman + template cetak BEND26
 │  ├─ static\bridge\       # app.css, app-ui.js, bku-ui.js (CSS/JS lokal, tanpa CDN)
@@ -250,5 +267,5 @@ C:\arkas-bridge\
 
 - **PDF BEND26 gagal (503)**: pastikan Microsoft Edge terpasang; atau gunakan tombol **Cetak** di pratinjau lalu pilih *Simpan sebagai PDF*.
 - **Sync gagal membaca ARKAS**: pastikan ARKAS pernah dijalankan di akun Windows ini (`%APPDATA%\Arkas\arkas.db` ada) dan `ARKAS_DB_KEY` benar. Cek menu Sinkronisasi atau jalankan `manage.py sync_arkas`.
-- **Tidak bisa login**: buat ulang pengguna dengan `manage.py buat_pengguna --username ... --ubah --peran ...`.
+- **Tidak bisa login**: minta Admin mereset sandi lewat menu **Kelola Akun → Reset Sandi** (atau dari halaman **Akun Saya** untuk ganti sandi sendiri), atau buat ulang lewat `manage.py buat_pengguna --username ... --ubah --peran ...`.
 - **Lupa migrasi setelah memperbarui kode**: `manage.py migrate && manage.py collectstatic --noinput`.
