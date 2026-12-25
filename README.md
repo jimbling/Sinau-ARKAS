@@ -20,6 +20,30 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 
 ---
 
+## Tangkapan layar
+
+| Dashboard | Sinkronisasi ARKAS |
+|:---:|:---:|
+| [![Dashboard ARKAS Bridge](docs/screenshoot/dashboard.jpg)](docs/screenshoot/dashboard.jpg) | [![Sinkronisasi ARKAS](docs/screenshoot/sync.jpg)](docs/screenshoot/sync.jpg) |
+| **BKU bulanan** | **Rekonsiliasi & pratinjau PDF** |
+| [![BKU bulanan](docs/screenshoot/bku.jpg)](docs/screenshoot/bku.jpg) | [![Rekonsiliasi & pratinjau PDF](docs/screenshoot/rekonsiliasi.jpg)](docs/screenshoot/rekonsiliasi.jpg) |
+
+<details>
+<summary><strong>Rekapitulasi pagu &amp; realisasi</strong> (klik untuk membuka)</summary>
+
+<img src="docs/screenshoot/rekapitulasi.jpg" width="620" alt="Rekapitulasi pagu dan realisasi">
+
+</details>
+
+<details>
+<summary><strong>Pagu &amp; versi anggaran</strong> (klik untuk membuka)</summary>
+
+<img src="docs/screenshoot/versi.jpg" width="420" alt="Pagu dan versi anggaran">
+
+</details>
+
+---
+
 ## 0. Unduhan & pemasangan cepat (pengguna Windows)
 
 Unduh rilis terbaru di halaman **[GitHub Releases](https://github.com/jimbling/Sinau-ARKAS/releases)**:

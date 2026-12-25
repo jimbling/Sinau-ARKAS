@@ -6,6 +6,16 @@ di GitHub Releases.
 
 > **Disclaimer:** ARKAS Bridge adalah **alat bantu independen** — seperti lembar kerja/Excel manual yang diotomatiskan menjadi web app lokal — untuk membantu penatausahaan keuangan sekolah. Aplikasi ini **bukan aplikasi resmi** Kemendikdasmen/Kemendikbudristek, bukan bagian dari ARKAS, dan **tidak berafiliasi dengan atau didukung oleh** pengembang/pemilik ARKAS. ARKAS tetap menjadi aplikasi dan sumber resmi untuk penganggaran serta pelaporan BOSP. ARKAS Bridge hanya membaca salinan `arkas.db` secara read-only dan tidak mengubah aplikasi maupun database ARKAS.
 
+## Tangkapan layar
+
+| Dashboard | Sinkronisasi ARKAS |
+|:---:|:---:|
+| [![Dashboard](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/dashboard.jpg)](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/dashboard.jpg) | [![Sinkronisasi ARKAS](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/sync.jpg)](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/sync.jpg) |
+| **BKU bulanan** | **Rekonsiliasi & pratinjau PDF** |
+| [![BKU bulanan](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/bku.jpg)](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/bku.jpg) | [![Rekonsiliasi](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/rekonsiliasi.jpg)](https://raw.githubusercontent.com/jimbling/Sinau-ARKAS/main/docs/screenshoot/rekonsiliasi.jpg) |
+
+Tangkapan layar lengkap tersedia di [`docs/screenshoot/`](https://github.com/jimbling/Sinau-ARKAS/tree/main/docs/screenshoot).
+
 ## Fitur / perubahan utama
 
 - ...
