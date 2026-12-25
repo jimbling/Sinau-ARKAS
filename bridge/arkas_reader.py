@@ -1,10 +1,10 @@
-"""Pembaca snapshot database ARKAS (SQLCipher SQLite) secara aman.
+"""Pembaca snapshot database ARKAS (SQLite terenkripsi format SQLCipher) secara aman.
 
 Prinsip keamanan:
   * Database ARKAS TIDAK PERNAH dibuka langsung untuk ditulis.
   * Aplikasi menyalin `arkas.db` (+ `arkas.db-wal` dan `arkas.db-shm` bila ada)
     ke folder sementara milik proyek, lalu membuka SALINAN tersebut dengan
-    sqlite3.dll yang kompatibel SQLCipher (library bawaan ARKAS, read-only).
+    sqlite3.dll SQLite3 Multiple Ciphers (kompatibel format SQLCipher; read-only).
   * Folder instalasi ARKAS tidak pernah disentuh sama sekali.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ class ArkasDekripsiGagal(ArkasError):
 
 
 class _Sqlite:
-    """Pembungkus minimal sqlite3.dll (SQLCipher) via ctypes."""
+    """Pembungkus minimal sqlite3.dll (SQLite3 Multiple Ciphers) via ctypes."""
 
     def __init__(self, dll_path: str):
         self.dll_path = dll_path

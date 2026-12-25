@@ -52,7 +52,7 @@ Panduan ini untuk menyiapkan ARKAS Bridge dari nol di komputer Windows lain (clo
 | Aplikasi ARKAS desktop | Opsional (disarankan untuk data live) | Tidak wajib bagi ARKAS Bridge. Bila terpasang dan pernah di-login, `%APPDATA%\Arkas\arkas.db` tersedia dan selalu terbarui. Bila tidak, sediakan salinan `arkas.db` dari komputer lain (bagian 3.4) |
 | File `arkas.db` | Wajib | Database SQLCipher ARKAS. Berasal dari instalasi ARKAS di komputer ini atau disalin dari komputer lain; harus disertai `ARKAS_DB_KEY` yang cocok. Jangan di-commit ke Git |
 | `ARKAS_DB_KEY` | Wajib | Kunci dekripsi statis database ARKAS; salin dari `.env` komputer lama lewat media aman. Jangan ditulis di repo/chat |
-| `vendor\sqlite3.dll` | Sudah ada di repo | DLL SQLCipher; bila hilang bisa memakai DLL bawaan ARKAS (`ARKAS_SQLITE_DLL` di `.env`) |
+| `vendor\sqlite3.dll` | Sudah ada di repo | Library SQLite3 Multiple Ciphers (MIT, kompatibel format SQLCipher); bila hilang bisa memakai DLL bawaan ARKAS (`ARKAS_SQLITE_DLL` di `.env`) |
 | Microsoft Edge (atau Chrome) | Disarankan | Untuk PDF BEND26 otomatis; tanpa ini cetak manual via pratinjau tetap jalan |
 | Internet | Hanya saat instalasi | Untuk `git clone` dan `pip install -r requirements.txt`; runtime tidak butuh internet |
 | Ruang disk | ± 1–2 GB | Python + `.venv` + PostgreSQL + ARKAS (opsional) + data lokal |
@@ -217,7 +217,7 @@ Contoh lengkap ada di `.env.example`.
 | `ARKAS_DB_KEY` | Ya | kunci dekripsi ARKAS (salin dari komputer lama) |
 | `BEND26_BROWSER_CHANNEL` | Tidak | `msedge` / `chrome` / kosong |
 
-Variabel opsional lain: `ARKAS_DB_FILE` (path file `arkas.db` spesifik), `ARKAS_SQLITE_DLL` (path DLL SQLCipher bila tidak memakai `vendor\sqlite3.dll`), `DJANGO_CSRF_TRUSTED_ORIGINS` (bila diakses via HTTPS/reverse proxy).
+Variabel opsional lain: `ARKAS_DB_FILE` (path file `arkas.db` spesifik), `ARKAS_SQLITE_DLL` (path DLL SQLite3 Multiple Ciphers bila tidak memakai `vendor\sqlite3.dll`), `DJANGO_CSRF_TRUSTED_ORIGINS` (bila diakses via HTTPS/reverse proxy).
 
 `.env` sudah masuk `.gitignore`; jangan pernah di-commit atau ditampilkan isinya.
 
@@ -234,7 +234,7 @@ Perintah ini hanya membaca (read-only) dan memeriksa:
 - versi Python;
 - `.env` lengkap (secret, password DB, kunci ARKAS tidak kosong/contoh);
 - paket Python terpasang;
-- `sqlite3.dll` (SQLCipher) bisa dimuat;
+- `sqlite3.dll` (SQLite3 Multiple Ciphers) bisa dimuat;
 - koneksi PostgreSQL, migrasi yang tertunda, dan jumlah akun;
 - file database ARKAS ada, bisa didekripsi lewat snapshot, dan jumlah versi/transaksi/tahun terbaru;
 - folder `snapshots\` dapat ditulis;
@@ -367,7 +367,7 @@ Remove-Item Env:PGPASSWORD
 | Database ARKAS tidak ditemukan | Bila ARKAS terpasang, jalankan ARKAS sekali di akun Windows ini. Bila tidak, salin `arkas.db` ke komputer ini lalu arahkan `ARKAS_DB_DIR`/`ARKAS_DB_FILE` di `.env` ke lokasinya. |
 | Snapshot ARKAS gagal didekripsi | `ARKAS_DB_KEY` salah/kosong atau tidak cocok dengan file database yang disalin. Pastikan kunci sama dengan komputer sumber; bila menyalin dari komputer lain, tutup ARKAS dulu sebelum menyalin. |
 | Data tidak bertambah setelah sync | Tanpa ARKAS terinstal (data statis), `arkas.db` tidak berubah sendiri. Salin ulang `arkas.db` terbaru dari komputer sumber, timpa file lama, lalu lakukan **Sinkronisasi ARKAS** lagi. |
-| `sqlite3.dll (SQLCipher) tidak ditemukan` | Pastikan `vendor\sqlite3.dll` ada (ada di repo); atau isi `ARKAS_SQLITE_DLL` dengan path DLL SQLCipher dari instalasi ARKAS. |
+| `sqlite3.dll (SQLCipher) tidak ditemukan` | Pastikan `vendor\sqlite3.dll` ada (ada di repo); atau isi `ARKAS_SQLITE_DLL` dengan path DLL SQLite3 Multiple Ciphers dari instalasi ARKAS. |
 | `Gagal membuat PDF otomatis (Edge/Chrome ...)` | Pasang Edge/Chrome, set `BEND26_BROWSER_CHANNEL=msedge`, atau pakai tombol **Cetak** → *Simpan sebagai PDF* (BEND26) / buka URL PDF rekonsiliasi dengan `?format=html` lalu cetak dari browser. |
 | `Address already in use` saat `jalankan.bat` | Port 8000 dipakai proses lain. Tutup instance lama atau jalankan `waitress-serve.exe --listen=127.0.0.1:8001 config.wsgi:application`. |
 | Halaman error setelah `git pull` | Jalankan `jalankan.bat` (otomatis `migrate` + `collectstatic`) atau `.venv\Scripts\python.exe manage.py migrate`. |

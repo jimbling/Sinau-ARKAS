@@ -53,7 +53,7 @@ Perkiraan hasil build:
 - **Data aplikasi**: `%LOCALAPPDATA%\ARKAS Bridge` (installed) atau `data\` di folder aplikasi (portable), berisi `config.json`, `pgdata\`, `backups\`, `logs\`, `snapshots\`.
 - **Onboarding**: wizard `/mulai/` membuat Admin pertama + mengatur `arkas.db` + `ARKAS_DB_KEY`; tidak perlu terminal.
 - **PDF**: memakai Edge bawaan Windows melalui Playwright (driver Playwright ikut dibundel).
-- **Lisensi pihak ketiga**: `THIRD-PARTY-NOTICES.txt` ikut dibundel di `_internal\`.
+- **Lisensi**: `LICENSE` (MIT untuk kode ARKAS Bridge) dan `THIRD-PARTY-NOTICES.txt` ikut dibundel di `_internal\`.
 
 ## 4. Rilis lewat GitHub
 

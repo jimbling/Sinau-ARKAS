@@ -16,6 +16,8 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 
 > **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
 
+> **Disclaimer:** ARKAS Bridge adalah **alat bantu independen** — seperti lembar kerja/Excel manual yang diotomatiskan menjadi web app lokal — untuk membantu penatausahaan keuangan sekolah. Aplikasi ini **bukan aplikasi resmi** Kemendikdasmen/Kemendikbudristek, bukan bagian dari ARKAS, dan **tidak berafiliasi dengan atau didukung oleh** pengembang/pemilik ARKAS. ARKAS tetap menjadi aplikasi dan sumber resmi untuk penganggaran serta pelaporan BOSP. ARKAS Bridge hanya membaca salinan `arkas.db` secara read-only dan tidak mengubah aplikasi maupun database ARKAS.
+
 ---
 
 ## 0. Unduhan & pemasangan cepat (pengguna Windows)
@@ -79,7 +81,7 @@ Atau jalankan **`siapkan.bat`** (membuat `.venv`, memasang dependensi, menyiapka
 .venv\Scripts\python.exe manage.py periksa_lingkungan
 ```
 
-`periksa_lingkungan` memeriksa Python, isi `.env`, paket, `sqlite3.dll` SQLCipher, PostgreSQL + migrasi, file & dekripsi database ARKAS, folder snapshot, dan browser PDF (read-only, tanpa mengubah data). Bila Playwright belum punya driver browser: aplikasi memakai Edge yang sudah terpasang (`BEND26_BROWSER_CHANNEL=msedge`), jadi tidak perlu mengunduh Chromium.
+`periksa_lingkungan` memeriksa Python, isi `.env`, paket, `sqlite3.dll` SQLite3 Multiple Ciphers (format SQLCipher), PostgreSQL + migrasi, file & dekripsi database ARKAS, folder snapshot, dan browser PDF (read-only, tanpa mengubah data). Bila Playwright belum punya driver browser: aplikasi memakai Edge yang sudah terpasang (`BEND26_BROWSER_CHANNEL=msedge`), jadi tidak perlu mengunduh Chromium.
 
 ## 3. Konfigurasi `.env`
 
@@ -287,7 +289,7 @@ Pada aplikasi terpaket (installer/portable), menu tray **Cadangkan Database** se
 - `.env` berisi `DB_PASSWORD` dan `ARKAS_DB_KEY`; file ini sudah masuk `.gitignore`. Batasi izin baca folder proyek (NTFS) hanya untuk akun Windows yang menjalankan aplikasi.
 - Pada aplikasi terpaket, `config.json` di folder data menyimpan `secret_key`, kata sandi PostgreSQL internal, serta lokasi + kunci ARKAS. Batasi akses folder data (`%LOCALAPPDATA%\ARKAS Bridge` atau folder `data\` portable) hanya untuk akun Windows sekolah; jangan membagikan folder portable beserta folder `data\`-nya.
 - Jalankan dengan `DJANGO_DEBUG=0` dan `DJANGO_ALLOWED_HOSTS` yang spesifik.
-- Database ARKAS hanya dibaca melalui salinan snapshot dengan `sqlite3_open_v2` read-only; DLL SQLCipher (`vendor\sqlite3.dll`) adalah salinan dari ARKAS.
+- Database ARKAS hanya dibaca melalui salinan snapshot dengan `sqlite3_open_v2` read-only; `vendor\sqlite3.dll` adalah library **SQLite3 Multiple Ciphers** (lisensi MIT, lihat `THIRD-PARTY-NOTICES.txt`) yang kompatibel dengan format enkripsi SQLCipher. Library ini boleh juga diambil dari instalasi ARKAS bila tersedia, tanpa pernah menulis ke folder ARKAS.
 - **Batasan wajib:** folder instalasi ARKAS asli, database ARKAS asli, dan kode sumber ARKAS **tidak pernah disentuh, diubah, atau ditulis** oleh aplikasi maupun pengujian. Aplikasi hanya menyalin snapshot untuk dibaca. Pengujian skenario pergeseran/perubahan memakai database dummy terpisah di `uji_data/arkas_dummy/` (salinan dari ARKAS yang dimodifikasi hanya pada dummy); database dummy diabaikan git dan tidak dipakai saat runtime normal.
 - Pengujian integrasi sinkronisasi memakai transaksi database yang di-rollback (atau database uji terpisah), sehingga PostgreSQL `arkas_bridge` milik pengguna tidak berubah. Hash file ARKAS asli diverifikasi identik sebelum dan sesudah pengujian.
 - Saat menyiapkan/menguji dummy, pastikan `ARKAS_DB_FILE` diarahkan ke file dummy hanya pada proses pengujian; jangan pernah mengarahkan operasi tulis ke database ARKAS asli.
@@ -302,7 +304,7 @@ C:\arkas-bridge\
 ├─ bridge\
 │  ├─ models.py            # model data (versi anggaran, pagu, transaksi, mapping, anomali, audit, profil)
 │  ├─ mapping.py           # aturan 7 kelompok, format rupiah, terbilang
-│  ├─ arkas_reader.py      # baca snapshot SQLCipher via sqlite3.dll (ctypes)
+│  ├─ arkas_reader.py      # baca snapshot SQLCipher via sqlite3.dll (SQLite3 Multiple Ciphers, ctypes)
 │  ├─ arkas_sync.py        # deteksi diff 2 tahap & penerapan
 │  ├─ services.py, akun.py # rekap pagu/realisasi, hard-block, BEND26, data & mesin hitung rekonsiliasi; peran & helper akun
 │  ├─ views.py, forms.py, urls.py
@@ -317,9 +319,11 @@ C:\arkas-bridge\
 ├─ skrip\cadangkan_db.py    # backup pg_dump (mode source)
 ├─ skrip\build_windows.ps1  # build PyInstaller + portable ZIP + installer + checksum
 ├─ requirements-build.txt   # dependensi build (PyInstaller)
+├─ LICENSE                  # lisensi MIT untuk kode ARKAS Bridge
+├─ THIRD-PARTY-NOTICES.txt  # lisensi & atribusi komponen pihak ketiga
 ├─ VERSION                  # nomor versi rilis
 ├─ .github\workflows\build-release.yml # CI build + GitHub Release (tag v*)
-├─ vendor\sqlite3.dll       # DLL SQLCipher (salinan dari ARKAS)
+├─ vendor\sqlite3.dll       # SQLite3 Multiple Ciphers (MIT), pembaca snapshot SQLCipher
 ├─ acuan\                  # file acuan lokal (tidak di-commit; diabaikan Git)
 ├─ snapshots\              # salinan sementara snapshot ARKAS (otomatis dihapus)
 ├─ staticfiles\            # hasil collectstatic (Whitenoise)
@@ -339,3 +343,9 @@ C:\arkas-bridge\
 - **Sync gagal membaca ARKAS**: pastikan ARKAS pernah dijalankan di akun Windows ini (`%APPDATA%\Arkas\arkas.db` ada) dan `ARKAS_DB_KEY` benar. Cek menu Sinkronisasi atau jalankan `manage.py sync_arkas`.
 - **Tidak bisa login**: minta Admin mereset sandi lewat menu **Kelola Akun → Reset Sandi** (atau dari halaman **Akun Saya** untuk ganti sandi sendiri), atau buat ulang lewat `manage.py buat_pengguna --username ... --ubah --peran ...`.
 - **Lupa migrasi setelah memperbarui kode**: `manage.py migrate && manage.py collectstatic --noinput`.
+
+## 12. Lisensi
+
+Kode ARKAS Bridge dirilis dengan lisensi **MIT** — lihat [`LICENSE`](LICENSE). Anda bebas memakai, menyalin, mengubah, dan mendistribusikan kode ini dengan tetap mencantumkan pemberitahuan hak cipta dan lisensi.
+
+Komponen pihak ketiga (PostgreSQL, Python/Django, SQLite3 Multiple Ciphers, Playwright, pystray, Pillow, PyInstaller, dan lainnya) tunduk pada lisensinya masing-masing; atribusi lengkap ada di [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt) dan ikut dibundel di dalam aplikasi terpaket. ARKAS tidak dibundel dan tidak dimodifikasi oleh proyek ini.

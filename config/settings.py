@@ -142,7 +142,7 @@ ARKAS_DB_KEY = os.environ.get("ARKAS_DB_KEY", "")
 
 
 def _find_arkas_dll() -> str:
-    """Cari sqlite3.dll (SQLCipher compatible).
+    """Cari sqlite3.dll (SQLite3 Multiple Ciphers, kompatibel format SQLCipher).
 
     Urutan: env ARKAS_SQLITE_DLL, vendor/sqlite3.dll di proyek, lalu DLL bawaan ARKAS
     (hanya dibaca, tidak pernah ditulis).

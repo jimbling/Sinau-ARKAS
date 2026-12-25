@@ -85,6 +85,7 @@ $pyiArgs = @(
     "--add-data", "$Root\bridge\static;bridge\static",
     "--add-data", "$Root\vendor;vendor",
     "--add-data", "$Root\staticfiles;staticfiles",
+    "--add-data", "$Root\LICENSE;.",
     "--add-data", "$Root\THIRD-PARTY-NOTICES.txt;.",
     "--add-data", "$PgDir;pgsql",
     "--collect-submodules", "bridge",
