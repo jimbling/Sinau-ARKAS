@@ -6,15 +6,28 @@ cd /d "%~dp0"
 
 if exist ".venv\Scripts\python.exe" goto :deps
 
-echo [ARKAS Bridge] Membuat virtualenv .venv ...
-where py >nul 2>nul
-if not errorlevel 1 (
-    py -3.13 -m venv .venv
-) else (
-    python -m venv .venv
+set "ARKAS_PY="
+py -3 -c "import sys, struct; sys.exit(0 if sys.version_info >= (3, 13) and struct.calcsize('P') == 8 else 1)" >nul 2>nul
+if not errorlevel 1 set "ARKAS_PY=py -3"
+if not defined ARKAS_PY (
+    python -c "import sys, struct; sys.exit(0 if sys.version_info >= (3, 13) and struct.calcsize('P') == 8 else 1)" >nul 2>nul
+    if not errorlevel 1 set "ARKAS_PY=python"
 )
+if not defined ARKAS_PY (
+    python3 -c "import sys, struct; sys.exit(0 if sys.version_info >= (3, 13) and struct.calcsize('P') == 8 else 1)" >nul 2>nul
+    if not errorlevel 1 set "ARKAS_PY=python3"
+)
+if not defined ARKAS_PY (
+    echo [ARKAS Bridge] Python 3.13 atau lebih baru ^(64-bit^) tidak ditemukan.
+    echo [ARKAS Bridge] Pasang Python 3.13+ 64-bit dari https://www.python.org/downloads/windows/
+    echo [ARKAS Bridge] Centang "Add python.exe to PATH" dan "py launcher", lalu buka jendela baru.
+    pause
+    exit /b 1
+)
+echo [ARKAS Bridge] Membuat virtualenv .venv memakai %ARKAS_PY% ...
+%ARKAS_PY% -m venv .venv
 if not exist ".venv\Scripts\python.exe" (
-    echo [ARKAS Bridge] Gagal membuat .venv. Pasang Python 3.13 64-bit beserta py launcher, lalu jalankan lagi.
+    echo [ARKAS Bridge] Gagal membuat .venv. Pastikan Python 3.13+ 64-bit terpasang dengan benar, lalu jalankan lagi.
     pause
     exit /b 1
 )

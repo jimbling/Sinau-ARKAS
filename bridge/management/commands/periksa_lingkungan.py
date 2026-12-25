@@ -58,9 +58,12 @@ class Command(BaseCommand):
     # -- pemeriksaan -------------------------------------------------------
     def cek_python(self) -> None:
         v = sys.version_info
-        self.lapor(OK, "Python", f"{platform.python_version()} ({platform.architecture()[0]})")
-        if v < (3, 11):
-            self.lapor(FAIL, "Versi Python", "butuh Python 3.11+; disarankan 3.13")
+        arsitektur = platform.architecture()[0]
+        self.lapor(OK, "Python", f"{platform.python_version()} ({arsitektur})")
+        if v < (3, 13):
+            self.lapor(FAIL, "Versi Python", "butuh Python 3.13 atau lebih baru (64-bit); 3.14 juga didukung")
+        elif arsitektur != "64bit":
+            self.lapor(FAIL, "Arsitektur Python", "butuh Python 64-bit; pasang ulang Python 3.13+ 64-bit")
 
     def cek_env(self) -> None:
         env_path = Path(settings.BASE_DIR) / ".env"

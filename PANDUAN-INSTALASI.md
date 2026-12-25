@@ -2,7 +2,7 @@
 
 Panduan ini untuk menyiapkan ARKAS Bridge dari nol di komputer Windows lain (clone dari GitHub), termasuk aplikasi pendamping dan data ARKAS yang perlu disiapkan. Repositori: <https://github.com/jimbling/Sinau-ARKAS>.
 
-> Ringkasnya: ARKAS Bridge butuh **Python 3.13**, **PostgreSQL 17**, **file database ARKAS (`arkas.db`)**, **kunci dekripsi `ARKAS_DB_KEY`**, dan **Edge/Chrome**. Aplikasi ARKAS desktop **tidak wajib terinstal** di komputer ini: cukup sediakan `arkas.db` hasil salinan (aplikasi ARKAS hanya diperlukan bila ingin data selalu diperbarui langsung dari ARKAS). Aplikasi berjalan **offline** setelah instalasi; internet hanya dipakai saat clone dan `pip install`.
+> Ringkasnya: ARKAS Bridge butuh **Python 3.13 atau lebih baru (64-bit, termasuk 3.14)**, **PostgreSQL 17**, **file database ARKAS (`arkas.db`)**, **kunci dekripsi `ARKAS_DB_KEY`**, dan **Edge/Chrome**. Aplikasi ARKAS desktop **tidak wajib terinstal** di komputer ini: cukup sediakan `arkas.db` hasil salinan (aplikasi ARKAS hanya diperlukan bila ingin data selalu diperbarui langsung dari ARKAS). Aplikasi berjalan **offline** setelah instalasi; internet hanya dipakai saat clone dan `pip install`.
 
 ---
 
@@ -10,9 +10,9 @@ Panduan ini untuk menyiapkan ARKAS Bridge dari nol di komputer Windows lain (clo
 
 | Komponen | Wajib? | Keterangan |
 |---|---|---|
-| Windows 10/11 64-bit | Wajib | Diuji di Windows dengan Python 3.13 64-bit |
+| Windows 10/11 64-bit | Wajib | Diuji di Windows dengan Python 3.13 64-bit; mendukung 3.13 ke atas termasuk 3.14 |
 | Git for Windows | Wajib untuk clone/update | <https://git-scm.com/download/win> |
-| Python 3.13 (64-bit) + `py` launcher | Wajib | Centang **Add python.exe to PATH** dan **py launcher** saat memasang |
+| Python 3.13+ (64-bit) + `py` launcher | Wajib | Centang **Add python.exe to PATH** dan **py launcher** saat memasang. Versi 3.14 juga didukung; `siapkan.bat` memilih Python 3.13+ terbaru otomatis |
 | PostgreSQL 17 + pgAdmin/psql | Wajib | Service berjalan di `127.0.0.1:5432`; database `arkas_bridge` + role `arkas_bridge` dibuat (langkah 3) |
 | Aplikasi ARKAS desktop | Opsional (disarankan untuk data live) | Tidak wajib bagi ARKAS Bridge. Bila terpasang dan pernah di-login, `%APPDATA%\Arkas\arkas.db` tersedia dan selalu terbarui. Bila tidak, sediakan salinan `arkas.db` dari komputer lain (bagian 3.4) |
 | File `arkas.db` | Wajib | Database SQLCipher ARKAS. Berasal dari instalasi ARKAS di komputer ini atau disalin dari komputer lain; harus disertai `ARKAS_DB_KEY` yang cocok. Jangan di-commit ke Git |
@@ -32,7 +32,7 @@ Opsional:
 ## 2. Alur singkat
 
 ```
-Pasang Git, Python 3.13, PostgreSQL 17  (opsional: ARKAS desktop)
+Pasang Git, Python 3.13+, PostgreSQL 17  (opsional: ARKAS desktop)
         │
         ▼
 Buat role + database arkas_bridge di PostgreSQL
@@ -67,14 +67,16 @@ Pasang Git for Windows dengan opsi bawaan (termasuk Git Credential Manager). Cek
 git --version
 ```
 
-### 3.2 Python 3.13
-1. Unduh Python 3.13 64-bit dari <https://www.python.org/downloads/windows/>.
+### 3.2 Python 3.13+ (64-bit)
+1. Unduh Python 3.13 atau versi lebih baru (64-bit) dari <https://www.python.org/downloads/windows/>. Python 3.14 juga didukung.
 2. Saat memasang, centang **Add python.exe to PATH** dan **py launcher**.
-3. Cek:
+3. Cek (minimal 3.13; `py -3` memilih Python 3 terbaru yang terpasang):
 
 ```powershell
-py -3.13 --version
+py -3 --version
 ```
+
+Catatan: jika hanya ada Python 3.14, `siapkan.bat` otomatis memakainya — tidak perlu memasang 3.13 secara khusus.
 
 ### 3.3 PostgreSQL 17
 1. Unduh dan pasang PostgreSQL 17 (Windows x86-64) dari <https://www.enterprisedb.com/downloads/postgres-postgresql-downloads>.
@@ -148,7 +150,7 @@ siapkan.bat
 ```
 
 `siapkan.bat` akan:
-1. Membuat virtualenv `.venv` dengan Python 3.13.
+1. Membuat virtualenv `.venv` dengan Python 3.13+ 64-bit yang terdeteksi otomatis (`py -3` atau `python`).
 2. Memasang dependensi dari `requirements.txt` (Django 5.2, psycopg, python-dotenv, whitenoise, waitress, playwright).
 3. Membuat `.env` dari `.env.example` bila belum ada dan membukanya di Notepad.
 4. Menjalankan `manage.py periksa_lingkungan`.
@@ -305,7 +307,7 @@ Remove-Item Env:PGPASSWORD
 
 ## 10. Daftar periksa akhir
 
-- [ ] `py -3.13 --version` jalan
+- [ ] `py -3 --version` jalan (minimal 3.13, 64-bit)
 - [ ] Service PostgreSQL berjalan; database `arkas_bridge` bisa diakses role `arkas_bridge`
 - [ ] `arkas.db` tersedia (dari ARKAS terpasang atau salinan komputer lain) dan `ARKAS_DB_KEY` cocok
 - [ ] `.env` berisi `DJANGO_SECRET_KEY`, `DB_PASSWORD`, `ARKAS_DB_KEY` (bukan contoh)
@@ -323,7 +325,7 @@ Remove-Item Env:PGPASSWORD
 
 | Gejala | Penyebab & solusi |
 |---|---|
-| `py : The term 'py' is not recognized` | Python belum terpasang / py launcher tidak dicentang. Pasang ulang Python 3.13 dengan centang *py launcher*, buka PowerShell baru. |
+| `py : The term 'py' is not recognized` | Python belum terpasang / py launcher tidak dicentang. Pasang ulang Python 3.13+ 64-bit dengan centang *py launcher*, buka PowerShell baru. |
 | `periksa_lingkungan`: PostgreSQL gagal tersambung | Service `postgresql-x64-17` mati, password salah, atau database/role belum dibuat. Cek `services.msc`, ulangi SQL langkah 3.3, cocokkan `DB_*` di `.env`. |
 | `FATAL: password authentication failed` | `DB_PASSWORD` tidak cocok dengan password role `arkas_bridge`. |
 | `database "arkas_bridge" does not exist` | Buat database di langkah 3.3. |

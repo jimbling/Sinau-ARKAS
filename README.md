@@ -17,7 +17,7 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 
 ## 1. Prasyarat (Windows native)
 
-- Python 3.13 (64-bit) + `py` launcher
+- Python 3.13 atau lebih baru (64-bit, mis. 3.13/3.14) + `py` launcher
 - PostgreSQL 17 (service berjalan di `127.0.0.1:5432`), database `arkas_bridge` dan role `arkas_bridge` sudah dibuat
 - **File database ARKAS (`arkas.db`) + `ARKAS_DB_KEY`** dari ARKAS: pakai `%APPDATA%\Arkas\arkas.db` bila ARKAS terpasang di komputer ini, atau salin `arkas.db` dari komputer lain lalu atur `ARKAS_DB_DIR`/`ARKAS_DB_FILE`. Aplikasi ARKAS desktop tidak wajib terinstal di sini; tanpa ARKAS, data diperbarui dengan menyalin ulang `arkas.db`
 - Git for Windows (untuk clone/update)
@@ -30,7 +30,7 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 Dari folder proyek `C:\arkas-bridge`:
 
 ```powershell
-py -3.13 -m venv .venv
+py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
