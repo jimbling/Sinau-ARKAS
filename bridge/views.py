@@ -26,12 +26,17 @@ from . import arkas_sync
 from .akun import boleh_kelola_akun, label_peran, peran_pengguna
 from .arkas_reader import ArkasError
 from .forms import (
+    REKON_BARIS_BELANJA,
+    REKON_OV_ANGKA,
+    REKON_OV_TANGGAL,
+    REKON_OV_TEKS,
     AkunSayaForm,
     GantiSandiForm,
     MappingForm,
     PenggunaBaruForm,
     PenggunaUbahForm,
     ProfilForm,
+    RekonPeriodeForm,
     ResetSandiForm,
     SaldoAwalForm,
     SetoranForm,
@@ -63,6 +68,7 @@ from .models import (
     ProfilSekolah,
     RapbsItem,
     RapbsPeriode,
+    RekonPeriode,
     SaldoAwalBulanan,
     SumberDana,
     Transaksi,
@@ -76,6 +82,7 @@ from .services import (
     daftar_sumber_dana,
     daftar_tahun,
     data_slip_bend26,
+    get_rekon_data,
     hapus_mapping,
     hitung_bku_bulanan,
     keterangan_terima_dana,
@@ -2456,3 +2463,276 @@ def akun_reset_sandi(request, pk: int):
             "judul": f"Reset Kata Sandi — {target.username}",
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# Rekonsiliasi bulanan & akhir tahun
+# ---------------------------------------------------------------------------
+REKON_DOKUMEN = [
+    {"kode": "rekap", "judul": "Form Rekapitulasi", "sub": "Rekap penerimaan & realisasi belanja"},
+    {"kode": "ba", "judul": "BA Rekonsiliasi", "sub": "Saldo awal, mutasi, saldo akhir"},
+    {"kode": "bap", "judul": "BAP Pemeriksaan Kas", "sub": "Berita acara & lampiran register"},
+]
+REKON_DOK_VALID = {"rekap", "ba", "bap", "semua"}
+
+
+def _rekon_cari_user(nama: str):
+    nama = (nama or "").strip()
+    if not nama:
+        return None
+    for pengguna in get_user_model().objects.all():
+        if (pengguna.get_full_name() or "").strip().lower() == nama.lower():
+            return pengguna
+        if (pengguna.username or "").lower() == nama.lower():
+            return pengguna
+    return None
+
+
+def _rekon_sinkron_pejabat(rekon: RekonPeriode) -> None:
+    """Tautkan FK KS/Bendahara ke akun yang namanya sama dengan Penjab tahun tersebut."""
+    penjab = penjab_untuk_tahun(rekon.tahun)
+    if not penjab:
+        return
+    rekon.kepala_sekolah = _rekon_cari_user(penjab.nama_kepsek)
+    rekon.bendahara = _rekon_cari_user(penjab.nama_bendahara)
+
+
+@login_required
+def rekon_list(request):
+    tahun_list = set(daftar_tahun())
+    tahun_list.update(RekonPeriode.objects.values_list("tahun", flat=True))
+    tahun_tersedia = sorted((t for t in tahun_list if t), reverse=True)
+    tahun = _to_int(request.GET.get("tahun"))
+    if tahun not in tahun_tersedia:
+        tahun = None
+    qs = RekonPeriode.objects.select_related("sumber_dana", "dibuat_oleh", "kepala_sekolah", "bendahara")
+    if tahun:
+        qs = qs.filter(tahun=tahun)
+    daftar = list(qs.order_by("-tahun", "-bulan", "-dibuat_pada"))
+    total = RekonPeriode.objects.count()
+    jumlah_draft = RekonPeriode.objects.filter(status=RekonPeriode.STATUS_DRAFT).count()
+    jumlah_selesai = RekonPeriode.objects.filter(status=RekonPeriode.STATUS_SELESAI).count()
+    jumlah_tahunan = RekonPeriode.objects.filter(tipe=RekonPeriode.TIPE_TAHUNAN).count()
+    return render(
+        request,
+        "bridge/rekon_list.html",
+        {
+            "judul": "Rekonsiliasi",
+            "daftar": daftar,
+            "tahun": tahun,
+            "tahun_tersedia": tahun_tersedia,
+            "total": total,
+            "jumlah_draft": jumlah_draft,
+            "jumlah_selesai": jumlah_selesai,
+            "jumlah_tahunan": jumlah_tahunan,
+            "boleh_ubah": boleh_ubah(request.user),
+        },
+    )
+
+
+@login_required
+def rekon_detail(request, pk: int):
+    rekon = get_object_or_404(
+        RekonPeriode.objects.select_related("sumber_dana", "kepala_sekolah", "bendahara", "dibuat_oleh"),
+        pk=pk,
+    )
+    data = get_rekon_data(rekon)
+    dok = (request.GET.get("dok") or "rekap").lower()
+    if dok not in REKON_DOK_VALID:
+        dok = "rekap"
+    return render(
+        request,
+        "bridge/rekon_detail.html",
+        {
+            "judul": f"Rekonsiliasi {rekon.label_periode}",
+            "rekon": rekon,
+            "data": data,
+            "dok": dok,
+            "daftar_dok": REKON_DOKUMEN,
+            "boleh_ubah": boleh_ubah(request.user),
+        },
+    )
+
+
+def _rekon_grup_override() -> dict[str, list[str]]:
+    teks = {nama: path for nama, _label, path, _help in REKON_OV_TEKS}
+    return {
+        "pejabat": ["ov_tempat", "ov_nama_kepsek", "ov_nip_kepsek", "ov_nama_bendahara", "ov_nip_bendahara"],
+        "rekap": [nama for nama, _label, path, _help in REKON_OV_ANGKA if path[0] == "rekap"],
+        "rekap_kat": [f"ov_rekap_{kolom}_{kode}" for kode, _lbl, _g in REKON_BARIS_BELANJA for kolom in ("reg", "kin")],
+        "ba": [nama for nama, _label, path, _help in REKON_OV_ANGKA if path[0] == "ba"] + ["ov_ba_catatan"],
+        "bap": [nama for nama, _label, path, _help in REKON_OV_ANGKA if path[0] == "bap"]
+        + [nama for nama, _label, _path in REKON_OV_TANGGAL]
+        + ["ov_bap_penjelasan_selisih", "ov_bap_jabatan_bendahara"],
+    }
+
+
+@login_required
+def rekon_baru(request):
+    if not _wajib_boleh_ubah(request):
+        return redirect("bridge:rekon_list")
+    if request.method == "POST":
+        form = RekonPeriodeForm(request.POST, user=request.user)
+        if form.is_valid():
+            rekon = form.save(commit=False)
+            rekon.dibuat_oleh = request.user
+            rekon.tanggal_selesai = timezone.now() if rekon.status == RekonPeriode.STATUS_SELESAI else None
+            _rekon_sinkron_pejabat(rekon)
+            rekon.save()
+            catat_audit(
+                request.user,
+                "REKON_BUAT",
+                "RekonPeriode",
+                rekon.pk,
+                f"Periode rekonsiliasi {rekon.label_periode} dibuat.",
+                {"tahun": rekon.tahun, "bulan": rekon.bulan, "tipe": rekon.tipe, "sumber_dana": str(rekon.sumber_dana or "")},
+            )
+            messages.success(request, "Periode rekonsiliasi dibuat. Periksa pratinjau dokumen sebelum dicetak.")
+            return redirect("bridge:rekon_detail", pk=rekon.pk)
+    else:
+        form = RekonPeriodeForm(user=request.user)
+    return render(
+        request,
+        "bridge/rekon_form.html",
+        {
+            "judul": "Buat Rekonsiliasi Baru",
+            "form": form,
+            "rekon": None,
+            "data": None,
+            "boleh_ubah": True,
+            "grup": _rekon_grup_override(),
+        },
+    )
+
+
+@login_required
+def rekon_ubah(request, pk: int):
+    rekon = get_object_or_404(
+        RekonPeriode.objects.select_related("sumber_dana", "kepala_sekolah", "bendahara"), pk=pk
+    )
+    if not _wajib_boleh_ubah(request):
+        return redirect("bridge:rekon_detail", pk=pk)
+    if request.method == "POST":
+        form = RekonPeriodeForm(request.POST, instance=rekon, user=request.user)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            if obj.status == RekonPeriode.STATUS_SELESAI:
+                obj.tanggal_selesai = obj.tanggal_selesai or timezone.now()
+            else:
+                obj.tanggal_selesai = None
+            _rekon_sinkron_pejabat(obj)
+            obj.save()
+            catat_audit(
+                request.user,
+                "REKON_UBAH",
+                "RekonPeriode",
+                obj.pk,
+                f"Periode rekonsiliasi {obj.label_periode} diperbarui.",
+                {"tahun": obj.tahun, "bulan": obj.bulan, "tipe": obj.tipe, "status": obj.status},
+            )
+            messages.success(request, "Periode rekonsiliasi diperbarui.")
+            dok = (request.POST.get("dok_kembali") or "rekap").lower()
+            if dok not in REKON_DOK_VALID:
+                dok = "rekap"
+            return redirect(f"{reverse('bridge:rekon_detail', args=[obj.pk])}?dok={dok}")
+    else:
+        form = RekonPeriodeForm(instance=rekon, user=request.user)
+    data = get_rekon_data(rekon)
+    return render(
+        request,
+        "bridge/rekon_form.html",
+        {
+            "judul": f"Ubah Rekonsiliasi — {rekon.label_periode}",
+            "form": form,
+            "rekon": rekon,
+            "data": data,
+            "boleh_ubah": True,
+            "grup": _rekon_grup_override(),
+        },
+    )
+
+
+@require_POST
+@login_required
+def rekon_hapus(request, pk: int):
+    rekon = get_object_or_404(RekonPeriode, pk=pk)
+    if not _wajib_boleh_ubah(request):
+        return redirect("bridge:rekon_detail", pk=pk)
+    label = f"{rekon.label_periode} ({rekon.get_tipe_display()})"
+    rekon.delete()
+    catat_audit(request.user, "REKON_HAPUS", "RekonPeriode", pk, f"Periode rekonsiliasi {label} dihapus.", {})
+    messages.success(request, "Periode rekonsiliasi dihapus.")
+    return redirect("bridge:rekon_list")
+
+
+def _rekon_buat_pdf(html: str) -> bytes:
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        channel = settings.BEND26_BROWSER_CHANNEL or None
+        launch_kwargs = {"headless": True}
+        if channel:
+            launch_kwargs["channel"] = channel
+        browser = p.chromium.launch(**launch_kwargs)
+        page = browser.new_page()
+        page.set_content(html, wait_until="load")
+        pdf_bytes = page.pdf(
+            width="216mm",
+            height="330mm",
+            print_background=True,
+            prefer_css_page_size=True,
+            margin={"top": "0", "bottom": "0", "left": "0", "right": "0"},
+        )
+        browser.close()
+    return pdf_bytes
+
+
+@login_required
+def rekon_pdf(request, pk: int):
+    rekon = get_object_or_404(
+        RekonPeriode.objects.select_related("sumber_dana", "kepala_sekolah", "bendahara"), pk=pk
+    )
+    dok = (request.GET.get("dok") or "rekap").lower()
+    if dok not in REKON_DOK_VALID:
+        return HttpResponseBadRequest("Jenis dokumen rekonsiliasi tidak dikenal.")
+    data = get_rekon_data(rekon)
+    dokumen = ["rekap", "ba", "bap"] if dok == "semua" else [dok]
+    periode_file = (
+        f"{rekon.tahun}"
+        if rekon.tipe == RekonPeriode.TIPE_TAHUNAN
+        else f"{rekon.tahun}_{rekon.bulan or 0:02d}"
+    )
+    nama_file = f"Rekonsiliasi_{periode_file}_{dok}.pdf"
+    html = render_to_string(
+        "bridge/rekon_dokumen.html",
+        {"data": data, "dokumen": dokumen, "rekon": rekon, "untuk_pdf": True},
+        request=request,
+    )
+    if request.GET.get("format") == "html":
+        nama_html = nama_file[:-4] + ".html"
+        resp = HttpResponse(html, content_type="text/html; charset=utf-8")
+        resp["Content-Disposition"] = f'inline; filename="{nama_html}"'
+        return resp
+    try:
+        pdf_bytes = _rekon_buat_pdf(html)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Gagal membuat PDF rekonsiliasi")
+        pesan = (
+            "Gagal membuat PDF otomatis (Edge/Chrome untuk Playwright tidak tersedia). "
+            "Buka endpoint yang sama dengan ?format=html lalu gunakan Cetak / Simpan sebagai PDF. "
+            "Detail: " + str(exc)
+        )
+        return HttpResponse(pesan, status=503, content_type="text/plain; charset=utf-8")
+    resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+    disposition = "attachment" if request.GET.get("unduh") == "1" else "inline"
+    resp["Content-Disposition"] = f'{disposition}; filename="{nama_file}"'
+    if request.GET.get("unduh") == "1" or request.GET.get("catat") == "1":
+        catat_audit(
+            request.user,
+            "REKON_CETAK",
+            "RekonPeriode",
+            rekon.pk,
+            f"Cetak {dok} rekonsiliasi {rekon.label_periode}",
+            {"dok": dok, "format": "pdf"},
+        )
+    return resp

@@ -1,0 +1,159 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Rekonsiliasi {{ rekon.label_periode }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'bridge:rekon_list' %}"><span class="rekon-lbl-full">&larr; Daftar Rekonsiliasi</span><span class="rekon-lbl-short">&larr; Daftar</span></a>
+  {% if boleh_ubah %}<a class="btn btn-primary" href="{% url 'bridge:rekon_ubah' rekon.pk %}"><span class="rekon-lbl-full">Ubah / Penyesuaian</span><span class="rekon-lbl-short">Ubah</span></a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title title-row">
+        <span>Rekonsiliasi {{ rekon.label_periode }}</span>
+        {% if rekon.tipe == 'TAHUNAN' %}<span class="badge badge-purple">Akhir Tahun</span>{% else %}<span class="badge badge-info">Bulanan</span>{% endif %}
+        {% if rekon.status == 'SELESAI' %}<span class="badge badge-ok">Selesai</span>{% else %}<span class="badge badge-warn">Draft</span>{% endif %}
+        {% if rekon.penyesuaian %}<span class="badge badge-warn">Ada penyesuaian manual</span>{% endif %}
+      </div>
+      <div class="sub">{{ data.label_sumber_title }} &middot; {{ data.sekolah }} &middot; dokumen F4 (216 &times; 330 mm)</div>
+    </div>
+    <div class="btn-group">
+      <a class="btn" href="{% url 'bridge:rekon_pdf' rekon.pk %}?dok={{ dok }}" target="_blank" rel="noopener">Buka PDF di Tab Baru</a>
+      <a class="btn btn-primary" href="{% url 'bridge:rekon_pdf' rekon.pk %}?dok={{ dok }}&unduh=1">Unduh PDF ({{ dok|upper }})</a>
+    </div>
+  </div>
+  <div class="card-body">
+    {% if not data.ada_transaksi %}
+    <div class="note note-warn mb-16">
+      Tidak ditemukan transaksi {{ data.label_sumber_title }} yang tercatat di ARKAS pada periode ini. Nilai dokumen dihitung dari saldo awal/penyesuaian; gunakan <strong>Ubah / Penyesuaian</strong> bila perlu menyesuaikan angka atau tanggal.
+    </div>
+    {% endif %}
+
+    <div class="rekon-summary-grid">
+      <div class="rekon-summary-item">
+        <div class="lbl">Saldo Awal</div>
+        <div class="val">Rp {{ data.ba.saldo_awal_total|rupiah_sen }}</div>
+        <div class="hint">bank {{ data.ba.saldo_awal_bank|rupiah }} &middot; tunai {{ data.ba.saldo_awal_tunai|rupiah }}</div>
+      </div>
+      <div class="rekon-summary-item">
+        <div class="lbl">Mutasi Penambahan</div>
+        <div class="val">Rp {{ data.ba.penambahan_total|rupiah_sen }}</div>
+        <div class="hint">salur {{ data.ba.salur_dana|rupiah }} &middot; bunga {{ data.ba.bunga|rupiah }}</div>
+      </div>
+      <div class="rekon-summary-item">
+        <div class="lbl">Mutasi Pengurangan</div>
+        <div class="val">Rp {{ data.ba.pengurangan_total|rupiah_sen }}</div>
+        <div class="hint">operasional {{ data.ba.operasional|rupiah }} &middot; modal {{ data.ba.modal_peralatan|add:data.ba.modal_aset_lainnya|rupiah }}</div>
+      </div>
+      <div class="rekon-summary-item">
+        <div class="lbl">Saldo Akhir</div>
+        <div class="val">Rp {{ data.ba.saldo_akhir_total|rupiah_sen }}</div>
+        <div class="hint">bank {{ data.ba.saldo_akhir_bank|rupiah }} &middot; tunai {{ data.ba.saldo_akhir_tunai|rupiah }}</div>
+      </div>
+    </div>
+
+    <div class="rekon-preview-bar">
+      <div class="tabs" role="tablist" aria-label="Jenis dokumen rekonsiliasi">
+        {% for d in daftar_dok %}
+        <a class="tab {% if dok == d.kode %}active{% endif %}" href="?dok={{ d.kode }}" title="{{ d.sub }}">{{ d.judul }}</a>
+        {% endfor %}
+        <a class="tab {% if dok == 'semua' %}active{% endif %}" href="?dok=semua" title="Gabungan ketiga dokumen">Semua</a>
+      </div>
+      <div class="btn-group">
+        <a class="btn btn-sm" href="{% url 'bridge:rekon_pdf' rekon.pk %}?dok=semua&unduh=1">Unduh Semua (PDF)</a>
+        {% if boleh_ubah %}<a class="btn btn-sm" href="{% url 'bridge:rekon_ubah' rekon.pk %}">Sesuaikan Data</a>{% endif %}
+      </div>
+    </div>
+
+    <iframe
+      class="rekon-preview-frame"
+      src="{% url 'bridge:rekon_pdf' rekon.pk %}?dok={{ dok }}"
+      title="Pratinjau PDF rekonsiliasi {{ rekon.label_periode }}"
+      loading="eager"
+    ></iframe>
+    <div class="rekon-frame-note">
+      Pratinjau PDF dihitung langsung dari data terbaru. Bila browser tidak menampilkan PDF di dalam halaman,
+      gunakan tombol <strong>Buka PDF di Tab Baru</strong> atau <strong>Unduh PDF</strong>.
+      Tombol <strong>Semua</strong> menggabungkan Form Rekapitulasi, BA Rekonsiliasi, dan BAP (2 halaman) dalam satu PDF F4.
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div><div class="title">Ringkasan Form Rekapitulasi</div><div class="sub">{{ data.rekap.periode_judul }} &middot; {{ data.rekap.judul }}</div></div></div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table compact">
+          <tbody>
+            <tr><td>{{ data.rekap.saldo_awal_label }}</td><td class="num">{{ data.rekap.saldo_awal|rupiah }}</td></tr>
+            <tr><td>{{ data.rekap.label_penerimaan_reguler }}</td><td class="num">{{ data.rekap.penerimaan_reguler|rupiah }}</td></tr>
+            <tr><td>{{ data.rekap.label_penerimaan_kinerja }}</td><td class="num">{{ data.rekap.penerimaan_kinerja|rupiah }}</td></tr>
+            <tr><td><strong>Total Pendapatan</strong></td><td class="num"><strong>{{ data.rekap.total_pendapatan|rupiah }}</strong></td></tr>
+            <tr><td>{{ data.rekap.total_realisasi_label }}</td><td class="num">{{ data.rekap.total_realisasi|rupiah }}</td></tr>
+            <tr><td><strong>{{ data.rekap.saldo_akhir_label }}</strong></td><td class="num"><strong>{{ data.rekap.saldo_akhir|rupiah }}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><div class="title">Ringkasan BA &amp; BAP</div><div class="sub">Pemeriksaan kas &amp; register</div></div></div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table compact">
+          <tbody>
+            <tr><td>BA &mdash; Operasional</td><td class="num">{{ data.ba.operasional|rupiah }}</td></tr>
+            <tr><td>BA &mdash; Modal Peralatan Mesin</td><td class="num">{{ data.ba.modal_peralatan|rupiah }}</td></tr>
+            <tr><td>BA &mdash; Modal Aset Tetap Lainnya</td><td class="num">{{ data.ba.modal_aset_lainnya|rupiah }}</td></tr>
+            <tr><td>BAP &mdash; Total kas fisik</td><td class="num">{{ data.bap.total_fisik|rupiah }}</td></tr>
+            <tr><td>BAP &mdash; Saldo menurut BKU</td><td class="num">{{ data.bap.total_bku|rupiah }}</td></tr>
+            <tr>
+              <td><strong>BAP &mdash; Selisih</strong></td>
+              <td class="num">
+                {% if data.bap.selisih or data.bap.selisih_lampiran %}<span class="badge badge-danger">{{ data.bap.selisih|rupiah }}</span>{% else %}<span class="badge badge-ok">Sesuai (0)</span>{% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div><div class="title">Data Periode &amp; Pejabat</div><div class="sub">KS dan Bendahara diambil dari data Penjab ARKAS; nama/NIP tetap dapat dioverride di menu Ubah.</div></div>
+  </div>
+  <div class="card-body">
+    <div class="grid cols-2" style="margin-bottom:0">
+      <dl class="kv" style="margin:0">
+        <dt>Sumber dana</dt><dd>{{ data.sumber.nama|default:"—" }}</dd>
+        <dt>Periode</dt><dd>{{ rekon.label_periode }} ({{ rekon.get_tipe_display }})</dd>
+        <dt>Tanggal dokumen</dt><dd>{{ data.tanggal|tanggal_panjang }}{% if data.tempat %} &middot; {{ data.tempat }}{% endif %}</dd>
+        <dt>Petugas Rekon 1</dt><dd>{{ data.petugas.petugas_1|default:"—" }}</dd>
+        <dt>Petugas Rekon 2</dt><dd>{{ data.petugas.petugas_2|default:"—" }}</dd>
+        <dt>Jumlah transaksi</dt><dd>{{ data.jumlah_transaksi }} transaksi</dd>
+      </dl>
+      <dl class="kv" style="margin:0">
+        <dt>Kepala Sekolah</dt><dd>{{ data.pejabat.nama_kepsek|default:"—" }}</dd>
+        <dt>NIP Kepala Sekolah</dt><dd>{{ data.pejabat.nip_kepsek|default:"—" }}</dd>
+        <dt>Bendahara</dt><dd>{{ data.pejabat.nama_bendahara|default:"—" }}</dd>
+        <dt>NIP Bendahara</dt><dd>{{ data.pejabat.nip_bendahara|default:"—" }}</dd>
+        <dt>Catatan internal</dt><dd>{{ rekon.catatan|default:"—" }}</dd>
+        <dt>Terakhir diperbarui</dt><dd>{{ rekon.dibuat_pada|date:"d/m/Y H:i" }}</dd>
+      </dl>
+    </div>
+    {% if boleh_ubah %}
+    <div class="rekon-form-actions" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line-2); justify-content:space-between">
+      <a class="btn btn-primary" href="{% url 'bridge:rekon_ubah' rekon.pk %}">Ubah Data &amp; Penyesuaian Manual</a>
+      <form method="post" action="{% url 'bridge:rekon_hapus' rekon.pk %}" onsubmit="return confirm('Hapus periode rekonsiliasi ini? Tindakan tidak dapat dibatalkan.');" style="margin:0">
+        {% csrf_token %}
+        <button class="btn btn-danger" type="submit">Hapus Periode</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% load bridge_extras %}
+<div class="dok-page">
+  <div class="rk-head">
+    <div class="rk-judul">{{ data.rekap.judul }}</div>
+    <div class="rk-sub">{{ data.rekap.periode_judul }}</div>
+    <div class="rk-sub">{{ data.rekap.tahun_judul }}</div>
+  </div>
+
+  <div class="rk-pembuka">
+    Pada hari ini {{ data.hari }}, tanggal {{ data.tanggal_kata }} Bulan {{ data.bulan_kata }} tahun {{ data.tahun_kata }}, yang<br>
+    bertanda tangan di bawah ini, Saya:
+  </div>
+
+  <div class="rk-ident">
+    <div class="row"><span>NAMA SEKOLAH</span><span>:</span><span>{{ data.sekolah_upper }}</span></div>
+    <div class="row"><span>KAPANEWON</span><span>:</span><span>{{ data.kecamatan|upper }}</span></div>
+  </div>
+
+  <table class="rk-ringkas">
+    <tr>
+      <td class="lbl">{{ data.rekap.saldo_awal_label }}</td>
+      <td class="rp">Rp</td>
+      <td class="num">{{ data.rekap.saldo_awal|rupiah_sen_strip }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">{{ data.rekap.label_penerimaan_reguler }}</td>
+      <td class="rp">Rp</td>
+      <td class="num">{{ data.rekap.penerimaan_reguler|rupiah_sen_strip }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">{{ data.rekap.label_penerimaan_kinerja }}</td>
+      <td class="rp">Rp</td>
+      <td class="num">{{ data.rekap.penerimaan_kinerja|rupiah_sen_strip }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Total Pendapatan</td>
+      <td class="rp">Rp</td>
+      <td class="num">{{ data.rekap.total_pendapatan|rupiah_sen_strip }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">{{ data.rekap.total_realisasi_label }}</td>
+      <td class="rp">Rp</td>
+      <td class="num">{{ data.rekap.total_realisasi|rupiah_sen_strip }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">{{ data.rekap.saldo_akhir_label }}</td>
+      <td class="rp">Rp</td>
+      <td class="num">{{ data.rekap.saldo_akhir|rupiah_sen_strip }}</td>
+    </tr>
+  </table>
+
+  <table class="rk-table">
+    <colgroup>
+      <col style="width:8%">
+      <col style="width:52%">
+      <col style="width:20%">
+      <col style="width:20%">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>NO</th>
+        <th>URAIAN BELANJA</th>
+        <th>REGULER</th>
+        <th>KINERJA</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in data.rekap.baris %}
+      <tr>
+        <td class="tengah">{{ b.no }}</td>
+        <td>{{ b.label }}</td>
+        <td class="num">{{ b.reguler|rupiah_strip }}</td>
+        <td class="num">{{ b.kinerja|rupiah_strip }}</td>
+      </tr>
+      {% if b.no == 5 %}
+      <tr class="total">
+        <td colspan="2" class="label-total">Total Belanja Barjas</td>
+        <td class="num">{{ data.rekap.total_barjas_reguler|rupiah_strip }}</td>
+        <td class="num">{{ data.rekap.total_barjas_kinerja|rupiah_strip }}</td>
+      </tr>
+      {% endif %}
+      {% if b.no == 7 %}
+      <tr class="total">
+        <td colspan="2" class="label-total">Total Belanja Modal</td>
+        <td class="num">{{ data.rekap.total_modal_reguler|rupiah_strip }}</td>
+        <td class="num">{{ data.rekap.total_modal_kinerja|rupiah_strip }}</td>
+      </tr>
+      <tr class="total total-akhir">
+        <td colspan="2" class="label-total">Total Realisasi Belanja</td>
+        <td class="num">{{ data.rekap.total_realisasi_reguler|rupiah_strip }}</td>
+        <td class="num">{{ data.rekap.total_realisasi_kinerja|rupiah_strip }}</td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="rk-ttd">
+    <div class="kolom kiri">
+      <div class="tanggal"></div>
+      <div class="jabatan">Kepala {{ data.sekolah_singkat }}</div>
+      <div class="ruang"></div>
+      <div class="nama">{{ data.pejabat.nama_kepsek }}</div>
+      <div class="nip">{% if data.pejabat.nip_kepsek %}NIP {{ data.pejabat.nip_kepsek }}{% endif %}</div>
+    </div>
+    <div class="kolom kanan">
+      <div class="tanggal">{{ data.tempat }}, {{ data.tanggal|tanggal_panjang }}</div>
+      <div class="jabatan">Bendahara BOS</div>
+      <div class="ruang"></div>
+      <div class="nama">{{ data.pejabat.nama_bendahara }}</div>
+      <div class="nip">{% if data.pejabat.nip_bendahara %}NIP {{ data.pejabat.nip_bendahara }}{% endif %}</div>
+    </div>
+  </div>
+</div>

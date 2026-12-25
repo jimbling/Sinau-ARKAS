@@ -8,6 +8,7 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 - **Versi anggaran** AWAL / PERGESERAN / PERUBAHAN dibaca dari ARKAS. Untuk tahun 2027+: versi terbaru yang **sudah disahkan** diutamakan; bila belum ada yang disahkan (masa review/uji coba), versi terbaru tetap dipakai dan ditandai belum disahkan. Versi lama otomatis nonaktif menjadi riwayat. Pergeseran lintas kelompok di sumber ditandai sebagai **anomali** (data tetap diimpor apa adanya).
 - **Rekap pagu vs realisasi** per tahun, sumber dana, dan kelompok.
 - **Cetak BEND26** (F4/Folio portrait 216×330 mm, 2 slip transaksi per halaman — atas & bawah) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
+- **Rekonsiliasi** (menu **Anggaran**): Form Rekapitulasi BOS, BA Rekonsiliasi, dan BAP Pemeriksaan Kas + Register untuk bulanan maupun **Rekonsiliasi Akhir Tahun**, semuanya F4 216×330 mm dengan pratinjau PDF di halaman, data otomatis dari BKU/transaksi, serta penyesuaian manual per periode (lihat §7a).
 - **Akun & hak akses**: akun pertama dibuat lewat `manage.py buat_pengguna`; selanjutnya Administrator dapat menambah, mengubah, menonaktifkan akun, dan mereset kata sandi lewat menu **Kelola Akun** (`/akun/kelola/`), sedangkan setiap pengguna dapat mengganti nama, email, dan kata sandi sendiri di **Akun Saya** (`/akun/`).
 
 > **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
@@ -78,8 +79,8 @@ Semua halaman wajib login (`/masuk/`, keluar via tombol di pojok kiri bawah side
 | Peran | Hak |
 |---|---|
 | **Admin** (`admin`, superuser) | Semua hak + Django admin (`/admin/`) + kelola akun pengguna |
-| **Bendahara** (`bendahara`) | Sync ARKAS, ubah/hapus mapping, simpan/ubah/hapus transaksi lokal, tandai anomali, pengaturan, cetak |
-| **Pimpinan** (`pimpinan`) | Hanya melihat dashboard, pagu, transaksi, mapping, anomali, cetak, audit |
+| **Bendahara** (`bendahara`) | Sync ARKAS, ubah/hapus mapping, simpan/ubah/hapus transaksi lokal, tandai anomali, pengaturan, cetak, buat/ubah/hapus periode rekonsiliasi beserta penyesuaian manualnya |
+| **Pimpinan** (`pimpinan`) | Hanya melihat dashboard, pagu, transaksi, mapping, anomali, cetak, audit, serta melihat/mengunduh dokumen rekonsiliasi |
 
 ### 5.1 Bootstrap lewat command line (akun pertama)
 
@@ -205,6 +206,23 @@ Menu **Cetak BEND26** → pilih tahun/bulan/sumber/kelompok/kriteria pembayaran 
 
 Setiap BKU memiliki dua tanggal: **tanggal pencatatan BKU** (wajib, saat dana tunai/non tunai tersedia; menentukan bulan aktif, rekap, dan tanggal bawah BEND26) dan **tanggal kegiatan/transaksi nyata** (opsional, boleh lebih awal bila kegiatan sudah berjalan sebelum dana tersedia; dipakai pada kalimat uraian BEND26 “... pada tanggal ...”). Bila tanggal kegiatan kosong, tanggal pencatatan dipakai untuk keduanya.
 
+## 7a. Rekonsiliasi bulanan & akhir tahun
+
+Menu **Anggaran → Rekonsiliasi** (`/rekon/`) membuat dan mencetak dokumen rekonsiliasi dana BOS dari data transaksi yang sudah ada (tidak di-hardcode), dengan penyesuaian manual bila kondisi lapangan berbeda.
+
+- **Jenis dokumen** (semua kertas **F4 / Folio 216×330 mm**, putih formal, tidak terpengaruh mode gelap):
+  - **Form Rekapitulasi BOS** (`rekap`, 1 halaman) — saldo awal, penerimaan BOS Reguler & Kinerja, total pendapatan, realisasi per kelompok belanja, saldo akhir, dan tanda tangan Kepala Sekolah + Bendahara BOS.
+  - **BA Rekonsiliasi** (`ba`, 1 halaman) — saldo awal bank/tunai, mutasi penambahan (salur dana, bunga bank), mutasi pengurangan (operasional, modal peralatan mesin, modal aset tetap lainnya), saldo akhir, kolom catatan, dan blok tanda tangan Petugas Rekon/Menyetujui.
+  - **BAP Pemeriksaan Kas** (`bap`, 2 halaman) — Berita Acara Pemeriksaan Kas (rincian kas tunai, SP2D, bank, materai, uang muka kerja, surat berharga, saldo BKU, selisih) dan halaman **Lampiran Register Pemeriksaan Kas** (rincian pecahan uang kertas/logam, total kas riil, saldo bank, selisih).
+  - Tab **Semua** menggabungkan ketiganya menjadi satu PDF 4 halaman.
+- **Periode**: pilih tahun, jenis **Bulanan** (wajib pilih bulan) atau **Tahunan (Akhir Tahun)** (bulan dikosongkan, data Januari–Desember, judul dokumen memakai “Rekonsiliasi Akhir Tahun”), dan **sumber dana** (mis. BOS Reguler). Satu kombinasi tahun + jenis + bulan + sumber dana hanya boleh ada satu periode. Form Rekapitulasi selalu menampilkan kolom Reguler dan Kinerja (BOS Kinerja dicari dari nama sumber dana).
+- **Perhitungan otomatis**: saldo awal, mutasi, realisasi belanja, saldo bank/tunai, dan rincian pecahan kas dihitung dari `Transaksi`/BKU dengan aturan yang sama seperti Rekapitulasi (`rekap_tahun`): transaksi BNU/BPU berkelompok yang berjenis belanja/penerimaan dihitung sebagai realisasi, transfer tidak mengubah total tetapi memindahkan bank↔tunai, dan dana pusat/bunga non-kelompok masuk sebagai penambahan. Saldo awal bulan mengikuti saldo akhir periode sebelumnya bila data tersedia.
+- **Pejabat & petugas**: Petugas Rekon 1 terisi dari nama akun yang login (dapat diubah), Petugas Rekon 2 opsional. Nama/NIP **Kepala Sekolah** dan **Bendahara** diambil dari data `PenjabTahun` ARKAS; akun pengguna dengan nama sama ditautkan otomatis bila tersedia. Tempat tanda tangan mengikuti profil sekolah.
+- **Pratinjau dulu**: setelah disimpan, halaman detail menampilkan ringkasan angka, tab dokumen, dan **pratinjau PDF di dalam halaman** (iframe). Tombol **Unduh PDF** mengunduh dokumen; tombol **Buka PDF di Tab Baru** membantu bila browser tidak menampilkan PDF di iframe. Bila Playwright/Edge gagal, endpoint PDF mengembalikan pesan 503 dan dokumen tetap bisa dibuka dengan menambahkan `?format=html` lalu dicetak dari browser.
+- **Penyesuaian manual (override)**: menu **Ubah / Penyesuaian** menyediakan kolom opsional untuk menimpa angka/tulisan tanpa mengubah `Transaksi` asli. Penyesuaian disimpan sebagai JSON di `RekonPeriode.penyesuaian` dan mencakup: tempat, nama/NIP KS & Bendahara, saldo/penerimaan/saldo akhir Form Rekap, realisasi per kategori Reguler/Kinerja, saldo & mutasi BA + catatan, saldo kas/bank BAP, tanggal periksa/tutup, penjelasan selisih, serta jabatan penandatangan lampiran. Kolom kosong berarti memakai hasil otomatis. Override saldo awal bank/tunai pada BA juga dipakai untuk kolom saldo awal Form Rekapitulasi sumber dana terpilih; saldo akhir mengikuti saldo awal + mutasi/penerimaan − realisasi kecuali dioverride. Rincian pecahan uang kertas/logam dihitung greedy dari saldo tunai (100.000–1.000 kertas; 1.000–100 logam) dan tetap dapat dioverride lewat kunci `bap.pecahan` pada JSON.
+- **Status, hak akses, & audit**: status **Draft**/**Selesai** menandai progress rekonsiliasi (tanggal selesai tersimpan otomatis). Semua pengguna yang login dapat melihat pratinjau dan mengunduh PDF; membuat, mengubah, menghapus, dan mengisi penyesuaian hanya untuk **Admin/Bendahara**. Aksi tercatat di Audit Log: `REKON_BUAT`, `REKON_UBAH`, `REKON_HAPUS`, dan `REKON_CETAK` (hanya saat unduh `unduh=1`/`catat=1`, bukan setiap pratinjau).
+- **Acuan & rencana desain**: tata letak mengikuti dokumen acuan lokal di `acuan/` (`form-rekapitulasi-bulanan.pdf`, `ba-rekon-bulanan.pdf`, `bap-bulanan.pdf`), dan rencana model/endpoint ada di `docs/rekon_plan.md`.
+
 ## 8. Cadangan & pemulihan database
 
 ```powershell
@@ -231,7 +249,7 @@ Cadangkan juga `.env` di tempat aman terpisah (berisi kunci dekripsi ARKAS).
 - Pengujian integrasi sinkronisasi memakai transaksi database yang di-rollback (atau database uji terpisah), sehingga PostgreSQL `arkas_bridge` milik pengguna tidak berubah. Hash file ARKAS asli diverifikasi identik sebelum dan sesudah pengujian.
 - Saat menyiapkan/menguji dummy, pastikan `ARKAS_DB_FILE` diarahkan ke file dummy hanya pada proses pengujian; jangan pernah mengarahkan operasi tulis ke database ARKAS asli.
 - Jangan memakai kredensial DB ARKAS, database `siakad`, atau akun Windows ARKAS untuk aplikasi ini.
-- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak (riwayat BEND26 per transaksi dan jumlah cetak ulang), pengaturan, dan pengelolaan akun (perubahan peran/email/status, tambah akun, ganti/reset sandi — tanpa pernah menyimpan kata sandi).
+- Audit log aplikasi mencatat sync, perubahan mapping, transaksi lokal, cetak (riwayat BEND26 per transaksi dan jumlah cetak ulang), rekonsiliasi (`REKON_BUAT`, `REKON_UBAH`, `REKON_HAPUS`, `REKON_CETAK`), pengaturan, dan pengelolaan akun (perubahan peran/email/status, tambah akun, ganti/reset sandi — tanpa pernah menyimpan kata sandi).
 
 ## 10. Struktur folder
 
@@ -243,12 +261,13 @@ C:\arkas-bridge\
 │  ├─ mapping.py           # aturan 7 kelompok, format rupiah, terbilang
 │  ├─ arkas_reader.py      # baca snapshot SQLCipher via sqlite3.dll (ctypes)
 │  ├─ arkas_sync.py        # deteksi diff 2 tahap & penerapan
-│  ├─ services.py, akun.py # rekap pagu/realisasi, hard-block, BEND26; peran & helper akun
+│  ├─ services.py, akun.py # rekap pagu/realisasi, hard-block, BEND26, data & mesin hitung rekonsiliasi; peran & helper akun
 │  ├─ views.py, forms.py, urls.py
-│  ├─ templates\bridge\    # seluruh halaman + template cetak BEND26
+│  ├─ templates\bridge\    # seluruh halaman + template cetak BEND26 + dokumen rekonsiliasi (rekon_*.html)
 │  ├─ static\bridge\       # app.css, app-ui.js, bku-ui.js (CSS/JS lokal, tanpa CDN)
 │  ├─ management\commands\ # sync_arkas, seed_kelompok, buat_pengguna, periksa_lingkungan
 │  └─ migrations\
+├─ docs\rekon_plan.md       # rencana desain & aturan rekonsiliasi (ikut di-commit)
 ├─ skrip\cadangkan_db.py   # backup pg_dump
 ├─ vendor\sqlite3.dll      # DLL SQLCipher (salinan dari ARKAS)
 ├─ acuan\                  # file acuan lokal (tidak di-commit; diabaikan Git)
@@ -266,6 +285,7 @@ C:\arkas-bridge\
 ## 11. Pemecahan masalah
 
 - **PDF BEND26 gagal (503)**: pastikan Microsoft Edge terpasang; atau gunakan tombol **Cetak** di pratinjau lalu pilih *Simpan sebagai PDF*.
+- **PDF Rekonsiliasi gagal (503)**: sama seperti BEND26 — pastikan Edge/Chrome + `BEND26_BROWSER_CHANNEL` benar, atau buka endpoint PDF dengan `?format=html` lalu cetak dari browser (ukuran F4 216×330 mm).
 - **Sync gagal membaca ARKAS**: pastikan ARKAS pernah dijalankan di akun Windows ini (`%APPDATA%\Arkas\arkas.db` ada) dan `ARKAS_DB_KEY` benar. Cek menu Sinkronisasi atau jalankan `manage.py sync_arkas`.
 - **Tidak bisa login**: minta Admin mereset sandi lewat menu **Kelola Akun → Reset Sandi** (atau dari halaman **Akun Saya** untuk ganti sandi sendiri), atau buat ulang lewat `manage.py buat_pengguna --username ... --ubah --peran ...`.
 - **Lupa migrasi setelah memperbarui kode**: `manage.py migrate && manage.py collectstatic --noinput`.

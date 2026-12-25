@@ -108,6 +108,10 @@
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"></use></svg>
         <span class="nav-label">Rekapitulasi</span>
       </a>
+      <a href="{% url 'bridge:rekon_list' %}" class="{% if url_name == 'rekon_list' or url_name == 'rekon_detail' or url_name == 'rekon_baru' or url_name == 'rekon_ubah' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"></use></svg>
+        <span class="nav-label">Rekonsiliasi</span>
+      </a>
       <a href="{% url 'bridge:mapping_list' %}" class="{% if url_name == 'mapping_list' %}active{% endif %}">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"></use></svg>
         <span class="nav-label">Mapping Rekening</span>

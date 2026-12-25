@@ -28,6 +28,26 @@ def rupiah_sen(nilai):
 
 
 @register.filter
+def rupiah_strip(nilai):
+    """Format ribuan tanpa desimal; nol/tak ada -> '-'."""
+    try:
+        angka = int(round(float(nilai or 0)))
+    except (TypeError, ValueError):
+        angka = 0
+    return "-" if angka == 0 else format_rupiah(angka)
+
+
+@register.filter
+def rupiah_sen_strip(nilai):
+    """Format rupiah dua desimal; nol/tak ada -> '-'."""
+    try:
+        angka = int(round(float(nilai or 0)))
+    except (TypeError, ValueError):
+        angka = 0
+    return "-" if angka == 0 else format_rupiah_sen(angka)
+
+
+@register.filter
 def tanggal_panjang(nilai):
     return format_tanggal_panjang(nilai)
 
@@ -52,6 +72,15 @@ def get_item(kamus, kunci):
     try:
         return kamus.get(kunci)
     except AttributeError:
+        return None
+
+
+@register.filter
+def field(form, nama):
+    """Ambil BoundField dari form berdasarkan nama field."""
+    try:
+        return form[nama]
+    except Exception:  # noqa: BLE001
         return None
 
 

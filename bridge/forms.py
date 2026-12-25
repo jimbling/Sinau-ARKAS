@@ -1,4 +1,6 @@
 import calendar
+import copy
+from datetime import date
 
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
@@ -6,9 +8,15 @@ from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 
 from .akun import peran_pengguna, pisah_nama, terapkan_peran
 from .mapping import BULAN_ID, format_rupiah
-from .models import KelompokBelanja, ProfilSekolah, SumberDana, Transaksi
+from .models import KelompokBelanja, ProfilSekolah, RekonPeriode, SumberDana, Transaksi
 from .pajak import PAJAK_FIELDS, aturan_pajak, deskripsi_aturan_pajak, hitung_pajak_otomatis, total_pajak
-from .services import kelompok_untuk_kode, peta_kelompok_override, rapbs_induk_bulanan
+from .services import (
+    REKON_BARIS_BELANJA,
+    daftar_tahun,
+    kelompok_untuk_kode,
+    peta_kelompok_override,
+    rapbs_induk_bulanan,
+)
 
 User = get_user_model()
 
@@ -794,3 +802,260 @@ class ResetSandiForm(SetPasswordForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _beri_gaya(self)
+
+
+# ---------------------------------------------------------------------------
+# Rekonsiliasi bulanan & akhir tahun
+# ---------------------------------------------------------------------------
+REKON_OV_ANGKA: list[tuple[str, str, tuple[str, ...], str]] = [
+    ("ov_rekap_saldo_awal", "Saldo awal (Form Rekap)", ("rekap", "saldo_awal"), "Gabungan Reguler + Kinerja."),
+    ("ov_rekap_penerimaan_reguler", "Penerimaan BOSP Reguler", ("rekap", "penerimaan_reguler"), "Form Rekapitulasi."),
+    ("ov_rekap_penerimaan_kinerja", "Penerimaan BOSP Kinerja", ("rekap", "penerimaan_kinerja"), "Form Rekapitulasi."),
+    ("ov_rekap_saldo_akhir", "Saldo akhir (Form Rekap)", ("rekap", "saldo_akhir"), "Saldo per akhir periode."),
+    ("ov_ba_saldo_awal_bank", "Saldo awal bank", ("ba", "saldo_awal_bank"), "Berlaku untuk BA & BAP."),
+    ("ov_ba_saldo_awal_tunai", "Saldo awal tunai", ("ba", "saldo_awal_tunai"), "Berlaku untuk BA & BAP."),
+    ("ov_ba_salur_dana", "Mutasi penambahan — Salur Dana", ("ba", "salur_dana"), "BA Rekonsiliasi."),
+    ("ov_ba_bunga_bank", "Mutasi penambahan — Bunga Bank Jasa Giro", ("ba", "bunga_bank"), "BA Rekonsiliasi."),
+    ("ov_ba_belanja_operasional", "Belanja Operasional", ("ba", "belanja_operasional"), "BA Rekonsiliasi."),
+    ("ov_ba_belanja_modal_peralatan", "Belanja Modal Peralatan Mesin", ("ba", "belanja_modal_peralatan"), "BA Rekonsiliasi."),
+    (
+        "ov_ba_belanja_modal_aset_lainnya",
+        "Belanja Modal Aset Tetap Lainnya",
+        ("ba", "belanja_modal_aset_lainnya"),
+        "BA Rekonsiliasi.",
+    ),
+    ("ov_ba_saldo_akhir_bank", "Saldo akhir bank", ("ba", "saldo_akhir_bank"), "Berlaku untuk BA & BAP."),
+    ("ov_ba_saldo_akhir_tunai", "Saldo akhir tunai", ("ba", "saldo_akhir_tunai"), "Berlaku untuk BA & BAP."),
+    ("ov_ba_bunga_bank_akhir", "Saldo akhir — Bunga Bank", ("ba", "bunga_bank_akhir"), "BA Rekonsiliasi."),
+    ("ov_bap_saldo_tunai", "BAP — Uang tunai riil (a)", ("bap", "saldo_tunai"), "Kas tunai hasil pemeriksaan fisik."),
+    ("ov_bap_saldo_bank", "BAP — Saldo bank riil (c)", ("bap", "saldo_bank"), "Saldo rekening bank hasil pemeriksaan."),
+    ("ov_bap_sp2d", "BAP — SP2D / alat pembayaran lain (b)", ("bap", "sp2d"), "Nilai SP2D yang belum dicairkan."),
+    ("ov_bap_materai", "BAP — Materai (d)", ("bap", "materai"), ""),
+    ("ov_bap_uang_muka_kerja", "BAP — Uang Muka Kerja (e)", ("bap", "uang_muka_kerja"), ""),
+    ("ov_bap_surat_berharga", "BAP — Surat/barang berharga (f)", ("bap", "surat_berharga"), ""),
+    ("ov_bap_saldo_tunai_bku", "BAP — Saldo tunai BKU", ("bap", "saldo_tunai_bku"), "Menurut Buku Kas Umum."),
+    ("ov_bap_saldo_bank_bku", "BAP — Saldo bank BKU", ("bap", "saldo_bank_bku"), "Menurut Buku Kas Umum."),
+]
+REKON_OV_TANGGAL: list[tuple[str, str, tuple[str, ...]]] = [
+    ("ov_bap_tanggal_periksa", "BAP — Tanggal pemeriksaan kas", ("bap", "tanggal_periksa")),
+    ("ov_bap_tanggal_tutup", "BAP — Tanggal penutupan kas", ("bap", "tanggal_tutup")),
+]
+REKON_OV_TEKS: list[tuple[str, str, tuple[str, ...], str]] = [
+    ("ov_tempat", "Tempat tanda tangan", ("tempat",), "Kosong = pengaturan sekolah."),
+    ("ov_nama_kepsek", "Nama Kepala Sekolah", ("pejabat", "nama_kepsek"), "Kosong = data Penjab ARKAS."),
+    ("ov_nip_kepsek", "NIP Kepala Sekolah", ("pejabat", "nip_kepsek"), ""),
+    ("ov_nama_bendahara", "Nama Bendahara", ("pejabat", "nama_bendahara"), ""),
+    ("ov_nip_bendahara", "NIP Bendahara", ("pejabat", "nip_bendahara"), ""),
+    ("ov_ba_catatan", "Catatan kolom CATATAN (BA)", ("ba", "catatan"), ""),
+    ("ov_bap_penjelasan_selisih", "Penjelasan selisih (BAP)", ("bap", "penjelasan_selisih"), "Kosong = tanpa penjelasan."),
+    ("ov_bap_jabatan_bendahara", "Jabatan penandatangan lampiran BAP", ("bap", "jabatan_bendahara"), "Bawaan: Bendahara Pengeluaran."),
+]
+
+
+def _ov_ambil(data, path: tuple[str, ...]):
+    node = data
+    for bagian in path:
+        if not isinstance(node, dict) or bagian not in node:
+            return None
+        node = node[bagian]
+    return node
+
+
+def _ov_set(data: dict, path: tuple[str, ...], nilai) -> None:
+    node = data
+    for bagian in path[:-1]:
+        if not isinstance(node.get(bagian), dict):
+            node[bagian] = {}
+        node = node[bagian]
+    node[path[-1]] = nilai
+
+
+def _ov_hapus(data: dict, path: tuple[str, ...]) -> None:
+    induk = [data]
+    node = data
+    for bagian in path[:-1]:
+        if not isinstance(node, dict) or bagian not in node:
+            return
+        node = node[bagian]
+        induk.append(node)
+    if isinstance(node, dict):
+        node.pop(path[-1], None)
+    for i in range(len(path) - 1, 0, -1):
+        if isinstance(induk[i], dict) and not induk[i]:
+            induk[i - 1].pop(path[i - 1], None)
+
+
+class RekonPeriodeForm(forms.ModelForm):
+    """Form periode rekonsiliasi + penyesuaian manual (override) opsional."""
+
+    tahun = forms.TypedChoiceField(label="Tahun anggaran", coerce=int, choices=[], widget=forms.Select())
+    tipe = forms.TypedChoiceField(
+        label="Jenis periode", coerce=str, choices=RekonPeriode.TIPE_CHOICES, widget=forms.Select()
+    )
+    bulan = forms.TypedChoiceField(
+        label="Bulan",
+        coerce=int,
+        choices=[(b, BULAN_ID[b - 1]) for b in range(1, 13)],
+        required=False,
+        empty_value=None,
+        widget=forms.Select(),
+        help_text="Wajib untuk rekonsiliasi bulanan; abaikan untuk tahunan (akhir tahun).",
+    )
+    sumber_dana = forms.ModelChoiceField(
+        label="Sumber dana",
+        queryset=SumberDana.objects.order_by("nama"),
+        empty_label="— pilih sumber dana —",
+        help_text="Sumber dana yang direkonsiliasi (mis. BOS Reguler). Kolom Kinerja pada Form Rekap memakai BOS Kinerja.",
+    )
+    petugas_rekon = forms.CharField(label="Petugas Rekon 1", max_length=255)
+    petugas_rekon_2 = forms.CharField(label="Petugas Rekon 2 (opsional)", max_length=150, required=False)
+    tanggal_rekon = forms.DateField(
+        label="Tanggal dokumen",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text="Kosong = akhir bulan / 31 Desember.",
+    )
+    status = forms.TypedChoiceField(
+        label="Status", coerce=str, choices=RekonPeriode.STATUS_CHOICES, widget=forms.Select()
+    )
+    catatan = forms.CharField(
+        label="Catatan internal", required=False, widget=forms.Textarea(attrs={"rows": 2})
+    )
+
+    class Meta:
+        model = RekonPeriode
+        fields = ["tahun", "tipe", "bulan", "sumber_dana", "petugas_rekon", "petugas_rekon_2", "tanggal_rekon", "status", "catatan"]
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        tahun_list = list(daftar_tahun())
+        if self.instance.tahun:
+            tahun_list.append(self.instance.tahun)
+        tahun_tersedia = sorted({t for t in tahun_list if t}, reverse=True)
+        if not tahun_tersedia:
+            tahun_tersedia = [date.today().year]
+        self.fields["tahun"].choices = [(t, str(t)) for t in tahun_tersedia]
+        if not self.instance.pk:
+            self.initial.setdefault("tahun", tahun_tersedia[0])
+            self.initial.setdefault("tipe", RekonPeriode.TIPE_BULANAN)
+            self.initial.setdefault("status", RekonPeriode.STATUS_DRAFT)
+            reguler = SumberDana.objects.filter(nama__iexact="BOS Reguler").first()
+            if reguler:
+                self.initial.setdefault("sumber_dana", reguler.pk)
+            if user is not None and not self.initial.get("petugas_rekon"):
+                self.initial["petugas_rekon"] = (user.get_full_name() or user.get_username() or "").strip()
+
+        # Field penyesuaian (opsional).
+        for nama, label, _path, help_text in REKON_OV_ANGKA:
+            self.fields[nama] = forms.IntegerField(
+                label=label,
+                required=False,
+                min_value=0,
+                help_text=help_text or "Kosong = otomatis dari transaksi.",
+                widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "otomatis"}),
+            )
+        for nama, label, _path in REKON_OV_TANGGAL:
+            self.fields[nama] = forms.DateField(
+                label=label,
+                required=False,
+                widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                help_text="Kosong = tanggal dokumen.",
+            )
+        for nama, label, _path, help_text in REKON_OV_TEKS:
+            self.fields[nama] = forms.CharField(
+                label=label, required=False, max_length=255, help_text=help_text
+            )
+        for kode, label_baris, _grup in REKON_BARIS_BELANJA:
+            for kolom, teks_kolom in (("reg", "Reguler"), ("kin", "Kinerja")):
+                self.fields[f"ov_rekap_{kolom}_{kode}"] = forms.IntegerField(
+                    label=f"{label_baris} — {teks_kolom}",
+                    required=False,
+                    min_value=0,
+                    widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "otomatis"}),
+                )
+
+        # Muat nilai override yang tersimpan ke initial.
+        data_ov = self.instance.penyesuaian if isinstance(self.instance.penyesuaian, dict) else {}
+        for nama, _label, path, _help in REKON_OV_ANGKA:
+            nilai = _ov_ambil(data_ov, path)
+            if nilai is not None and nama not in self.initial:
+                self.initial[nama] = nilai
+        for nama, _label, path in REKON_OV_TANGGAL:
+            nilai = _ov_ambil(data_ov, path)
+            if nilai and nama not in self.initial:
+                self.initial[nama] = nilai
+        for nama, _label, path, _help in REKON_OV_TEKS:
+            nilai = _ov_ambil(data_ov, path)
+            if nilai is not None and nama not in self.initial:
+                self.initial[nama] = nilai
+        for kode, _label, _grup in REKON_BARIS_BELANJA:
+            for kolom, kunci in (("reg", "REGULER"), ("kin", "KINERJA")):
+                nama = f"ov_rekap_{kolom}_{kode}"
+                nilai = _ov_ambil(data_ov, ("rekap", "realisasi", kunci, kode))
+                if nilai is not None and nama not in self.initial:
+                    self.initial[nama] = nilai
+        _beri_gaya(self)
+        for nama, *_ in REKON_OV_ANGKA:
+            self.fields[nama].widget.attrs.setdefault("class", "input")
+
+    def clean(self):
+        cleaned = super().clean()
+        tipe = cleaned.get("tipe") or RekonPeriode.TIPE_BULANAN
+        bulan = cleaned.get("bulan")
+        if tipe == RekonPeriode.TIPE_BULANAN:
+            if not bulan:
+                self.add_error("bulan", "Bulan wajib dipilih untuk rekonsiliasi bulanan.")
+        else:
+            cleaned["bulan"] = None
+            bulan = None
+        tahun = cleaned.get("tahun")
+        sumber = cleaned.get("sumber_dana")
+        if tahun and sumber and not self.errors:
+            qs = RekonPeriode.objects.filter(tahun=tahun, tipe=tipe, bulan=bulan, sumber_dana=sumber)
+            if self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise forms.ValidationError(
+                    "Rekonsiliasi untuk tahun, jenis periode, bulan, dan sumber dana tersebut sudah ada."
+                )
+        return cleaned
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        data_ov = copy.deepcopy(obj.penyesuaian) if isinstance(obj.penyesuaian, dict) else {}
+        if not isinstance(data_ov, dict):
+            data_ov = {}
+
+        for nama, _label, path, _help in REKON_OV_ANGKA:
+            nilai = self.cleaned_data.get(nama)
+            if nilai is None:
+                _ov_hapus(data_ov, path)
+            else:
+                _ov_set(data_ov, path, int(nilai))
+        for nama, _label, path in REKON_OV_TANGGAL:
+            nilai = self.cleaned_data.get(nama)
+            if not nilai:
+                _ov_hapus(data_ov, path)
+            else:
+                _ov_set(data_ov, path, nilai.isoformat())
+        for nama, _label, path, _help in REKON_OV_TEKS:
+            nilai = (self.cleaned_data.get(nama) or "").strip()
+            if not nilai:
+                _ov_hapus(data_ov, path)
+            else:
+                _ov_set(data_ov, path, nilai)
+        for kode, _label, _grup in REKON_BARIS_BELANJA:
+            for kolom, kunci in (("reg", "REGULER"), ("kin", "KINERJA")):
+                nama = f"ov_rekap_{kolom}_{kode}"
+                nilai = self.cleaned_data.get(nama)
+                path = ("rekap", "realisasi", kunci, kode)
+                if nilai is None:
+                    _ov_hapus(data_ov, path)
+                else:
+                    _ov_set(data_ov, path, int(nilai))
+        obj.penyesuaian = data_ov
+        if obj.tipe == RekonPeriode.TIPE_TAHUNAN:
+            obj.bulan = None
+        if commit:
+            obj.save()
+        return obj

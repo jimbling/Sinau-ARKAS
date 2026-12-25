@@ -1,0 +1,182 @@
+{% load bridge_extras %}<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekonsiliasi {{ data.rekon.label_periode }}</title>
+<link rel="icon" href="data:,">
+<style>
+  @page { size: 216mm 330mm; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #e9edf0; color: #000; font-family: Arial, "Liberation Sans", Helvetica, sans-serif;
+    font-size: 9.5pt; line-height: 1.32;
+  }
+  @media screen {
+    body { padding: 18px 0; }
+    .dok-page { margin: 0 auto 18px; box-shadow: 0 14px 40px -18px rgba(10, 30, 36, .45); }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .dok-page { margin: 0; box-shadow: none; }
+  }
+  .dok-page {
+    width: 216mm; height: 330mm; padding: 14mm 15mm 12mm; position: relative; overflow: hidden;
+    background: #fff; page-break-after: always;
+  }
+  .dok-page:last-child { page-break-after: auto; }
+  .tebal { font-weight: 700; }
+  .miring { font-style: italic; }
+  .center { text-align: center; }
+  .right { text-align: right; }
+  table { border-collapse: collapse; }
+
+  /* ================= Form Rekapitulasi ================= */
+  .rk-head { text-align: center; font-weight: 700; margin-top: 2mm; }
+  .rk-judul { font-size: 11pt; }
+  .rk-sub { font-size: 11pt; margin-top: 1.2pt; }
+  .rk-pembuka { margin: 11pt 0 9pt; line-height: 1.45; }
+  .rk-ident { margin: 0 0 18pt; font-weight: 700; font-size: 10pt; }
+  .rk-ident .row { display: grid; grid-template-columns: 36mm 4mm 1fr; margin-bottom: 4pt; }
+  .rk-ringkas { width: 88%; margin: 0 0 17pt; }
+  .rk-ringkas td { padding: 2.5pt 0; font-size: 9.8pt; vertical-align: baseline; }
+  .rk-ringkas .lbl { font-weight: 700; }
+  .rk-ringkas .rp { width: 8mm; }
+  .rk-ringkas .num { width: 34mm; text-align: right; font-variant-numeric: tabular-nums; }
+  .rk-table { width: 100%; border: 1.2pt solid #000; table-layout: fixed; }
+  .rk-table th, .rk-table td { border: .8pt solid #000; padding: 3.4pt 5pt; font-size: 9.3pt; }
+  .rk-table th { text-align: center; font-weight: 700; background: #fff; }
+  .rk-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rk-table td.tengah { text-align: center; }
+  .rk-table tr.total td { font-weight: 700; }
+  .rk-table tr.total td.label-total { text-align: center; }
+  .rk-table tr.total-akhir td { font-weight: 700; text-transform: uppercase; }
+  .rk-ttd { display: flex; justify-content: space-between; margin-top: 36mm; padding: 0 6mm 0 8mm; }
+  .rk-ttd .kolom { width: 44%; font-size: 9.5pt; }
+  .rk-ttd .tanggal { min-height: 14pt; }
+  .rk-ttd .jabatan { min-height: 14pt; }
+  .rk-ttd .ruang { height: 21mm; }
+  .rk-ttd .nama { font-weight: 700; text-decoration: underline; display: inline-block; }
+  .rk-ttd .nip { margin-top: 2pt; }
+
+  /* ================= BA Rekonsiliasi ================= */
+  .ba-head { text-align: center; font-weight: 700; font-size: 10.6pt; line-height: 1.28; margin-top: 1mm; }
+  .ba-ident { margin: 12pt 0 10pt; font-size: 9.6pt; }
+  .ba-ident .row { display: grid; grid-template-columns: 30mm 4mm 1fr; margin-bottom: 1.2pt; }
+  .ba-ident .lbl { font-weight: 700; }
+  .ba-kalimat { margin: 8pt 0 9pt; line-height: 1.42; text-align: justify; }
+  .ba-table { width: 100%; border: 1.2pt solid #000; table-layout: fixed; font-size: 9.1pt; }
+  .ba-table > tbody > tr > td, .ba-table > tbody > tr > th { border: .8pt solid #000; padding: 2.4pt 5pt; vertical-align: middle; }
+  .ba-table th.sec { text-align: left; font-weight: 700; font-size: 9.2pt; }
+  .ba-table th.catatan { text-align: center; font-weight: 700; vertical-align: top; padding-top: 4pt; font-size: 9.2pt; }
+  .ba-table td.catatan { vertical-align: top; font-size: 8.6pt; white-space: pre-line; }
+  .ba-table td.item { padding-left: 6pt; }
+  .ba-table td.item.indent { padding-left: 15pt; }
+  .ba-table td.rp { text-align: left; white-space: nowrap; }
+  .ba-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ba-table tr.jumlah td { font-weight: 700; }
+  .ba-mutasi { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .ba-mutasi td { border: 0 !important; padding: 1.7pt 5pt !important; font-size: 9.1pt; }
+  .ba-mutasi td.item { padding-left: 6pt !important; }
+  .ba-mutasi td.indent { padding-left: 15pt !important; }
+  .ba-mutasi tr.jumlah td { font-weight: 700; }
+  .ba-mutasi tr.gap td { height: 4pt; padding: 0 !important; }
+  .ba-catatan-isi { font-weight: 400; text-align: left; white-space: pre-line; margin-top: 6pt; font-size: 8.8pt; }
+  .ba-rincian { margin: 5pt 0 6pt; font-size: 9pt; line-height: 1.35; }
+  .ba-ttd { border: 1.2pt solid #000; padding: 8pt 11pt 10pt; font-size: 9.4pt; }
+  .ba-ttd .judul { margin-bottom: 7pt; }
+  .ba-ttd .baris { display: grid; grid-template-columns: 36mm 64mm 1fr; align-items: baseline; margin-bottom: 11pt; }
+  .ba-ttd .baris .no { white-space: nowrap; }
+  .ba-ttd .baris .nama { white-space: nowrap; overflow: hidden; }
+  .ba-ttd .baris .ttd { border-bottom: .8pt dotted #000; height: 11pt; margin-left: 2mm; margin-right: 8mm; }
+  .ba-ttd .menyetujui { margin: 1pt 0 8pt; }
+  .ba-ttd .baris.setuju { margin-bottom: 10pt; }
+
+  /* ================= BAP Pemeriksaan Kas ================= */
+  .bap-judul { text-align: center; font-weight: 700; font-size: 10.8pt; text-decoration: underline; margin: 3mm 0 15pt; }
+  .bap-pembuka { margin: 0 0 9pt; line-height: 1.45; }
+  .bap-ident { display: grid; grid-template-columns: 10mm 38mm 4mm 1fr; margin: 0 0 9pt 6mm; font-size: 9.5pt; }
+  .bap-ident .kiri { }
+  .bap-ident .lbl { }
+  .bap-teks { margin: 9pt 0; line-height: 1.4; }
+  .bap-sub { margin: 8pt 0 4pt; }
+  .bap-items { width: 100%; margin-left: 7mm; width: calc(100% - 7mm); font-size: 9.5pt; }
+  .bap-items td { padding: 2.2pt 0; vertical-align: bottom; }
+  .bap-items td.lbl { width: 66%; }
+  .bap-items td.rp { width: 7%; white-space: nowrap; }
+  .bap-items td.num { width: 27%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bap-items tr.total td { border-top: .8pt solid #000; }
+  .bap-items tr.total td.lbl { border-top: 0; }
+  .bap-items tr.total td.lbl { text-align: right; padding-right: 8mm; }
+  .bap-items tr.jumlah td { font-weight: 700; }
+  .bap-items tr.garis-atas td { border-top: .8pt solid #000; }
+  .bap-items tr.garis-bawah td { border-bottom: .8pt solid #000; }
+  .lbl-wrap { display: flex; align-items: baseline; gap: 3pt; }
+  .lbl-wrap .leader { flex: 1; border-bottom: .8pt dotted #000; margin: 0 2pt 2pt; min-width: 12pt; }
+  .bap-bku { width: 100%; margin-top: 12pt; font-size: 9.5pt; }
+  .bap-bku td { padding: 2.5pt 0; }
+  .bap-bku td.lbl { width: 68%; }
+  .bap-bku td.rp { width: 6%; white-space: nowrap; }
+  .bap-bku td.num { width: 26%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bap-bku tr.garis td { border-top: .8pt solid #000; }
+  .bap-bku tr.tebal td { font-weight: 700; }
+  .bap-penjelasan { display: grid; grid-template-columns: 30mm 8mm 1fr; margin-top: 8pt; font-size: 9.5pt; }
+  .bap-selisih-kecil { margin: 8pt 0 0 8mm; font-size: 9.5pt; }
+  .bap-ttd { display: flex; justify-content: space-between; margin-top: 30mm; padding: 0 5mm; }
+  .bap-ttd .kolom { width: 44%; font-size: 9.5pt; }
+  .bap-ttd .jabatan { min-height: 14pt; }
+  .bap-ttd .ruang { height: 26mm; }
+  .bap-ttd .nama { font-weight: 700; text-decoration: underline; display: inline-block; }
+  .bap-ttd .nip { margin-top: 2pt; }
+
+  .lamp-head { display: flex; align-items: baseline; margin-top: 0; }
+  .lamp-head .lampiran { width: 40%; text-decoration: underline; font-size: 9.6pt; font-weight: 700; }
+  .lamp-head .register { flex: 1; text-align: center; text-decoration: underline; font-weight: 700; font-size: 10pt; }
+  .lamp-meta { margin: 16pt 0 18pt; font-size: 9.4pt; }
+  .lamp-meta .row { display: grid; grid-template-columns: 52mm 4mm 1fr; margin-bottom: 1.6pt; }
+  .lamp-ringkas { width: 100%; font-size: 9.6pt; }
+  .lamp-ringkas td { padding: 2.2pt 0; vertical-align: bottom; }
+  .lamp-ringkas td.lbl { width: 62%; }
+  .lamp-ringkas td.sep { width: 4%; }
+  .lamp-ringkas td.rp { width: 7%; }
+  .lamp-ringkas td.num { width: 27%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lamp-ringkas tr.bold td { font-weight: 700; }
+  .lamp-ringkas tr.garis-bawah td { border-bottom: .8pt solid #000; }
+  .lamp-sub { margin: 16pt 0 4pt; font-weight: 700; }
+  .lamp-tunai { margin: 2pt 0 0 4mm; font-weight: 700; }
+  .lamp-kertas { margin-left: 10mm; }
+  .lamp-pecahan { width: 100%; font-size: 9.3pt; }
+  .lamp-pecahan td { padding: 1.8pt 0; vertical-align: bottom; }
+  .lamp-pecahan td.nama { width: 18%; }
+  .lamp-pecahan td.rp { width: 7%; white-space: nowrap; }
+  .lamp-pecahan td.denom { width: 22%; white-space: nowrap; }
+  .lamp-pecahan td.jml { width: 16%; white-space: nowrap; }
+  .lamp-pecahan td.eq { width: 6%; }
+  .lamp-pecahan td.num { width: 31%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lamp-pecahan tr.subtotal td.num { border-top: .8pt solid #000; }
+  .lamp-pecahan tr.subtotal td.num { font-weight: 400; }
+  .lamp-pecahan tr.jumlah-tunai td { font-weight: 700; }
+  .lamp-lain { width: 100%; font-size: 9.4pt; margin-top: 2pt; }
+  .lamp-lain td { padding: 2.3pt 0; vertical-align: bottom; }
+  .lamp-lain td.lbl { width: 78%; }
+  .lamp-lain td.rp { width: 5%; white-space: nowrap; }
+  .lamp-lain td.num { width: 17%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lamp-lain td.eq { width: 5%; }
+  .lamp-lain tr.bold td { font-weight: 700; }
+  .lamp-lain tr.garis-atas td { border-top: .8pt solid #000; }
+  .lamp-lain tr.garis-bawah td { border-bottom: .8pt solid #000; }
+  .lamp-penjelasan { margin-top: 8pt; font-size: 9.4pt; }
+  .lamp-penjelasan .judul { text-decoration: underline; font-weight: 700; }
+  .lamp-selisih { margin: 10pt 0 0 10mm; font-size: 9.5pt; }
+  .lamp-ttd { margin: 18mm 0 0 42%; font-size: 9.4pt; }
+  .lamp-ttd .row { display: grid; grid-template-columns: 24mm 4mm 1fr; margin-bottom: 2pt; }
+  .lamp-ttd .ruang-ttd { height: 20mm; }
+</style>
+</head>
+<body>
+{% if "rekap" in dokumen %}{% include "bridge/_rekon_rekap.html" %}{% endif %}
+{% if "ba" in dokumen %}{% include "bridge/_rekon_ba.html" %}{% endif %}
+{% if "bap" in dokumen %}{% include "bridge/_rekon_bap.html" %}{% endif %}
+</body>
+</html>

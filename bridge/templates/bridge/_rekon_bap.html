@@ -1,0 +1,308 @@
+{% load bridge_extras %}
+<div class="dok-page">
+  <div class="bap-judul">BERITA ACARA PEMERIKSAAN KAS</div>
+
+  <div class="bap-pembuka">{{ data.bap.kalimat }}</div>
+
+  <div class="bap-ident">
+    <span class="kiri">I.</span>
+    <span class="lbl">Nama Lengkap</span>
+    <span>:</span>
+    <span>{{ data.bap.ks_nama }}</span>
+    <span></span>
+    <span class="lbl">Jabatan</span>
+    <span>:</span>
+    <span>{{ data.bap.ks_jabatan }}</span>
+  </div>
+
+  <div class="bap-teks">Saya telah melaksanakan pemeriksaan kas BOS yang dikelola oleh :</div>
+
+  <div class="bap-ident">
+    <span class="kiri">II.</span>
+    <span class="lbl">Nama Lengkap</span>
+    <span>:</span>
+    <span>{{ data.bap.bendahara_nama }}</span>
+    <span></span>
+    <span class="lbl">Jabatan</span>
+    <span>:</span>
+    <span>{{ data.bap.bendahara_jabatan }}</span>
+  </div>
+
+  <div class="bap-teks">
+    Berdasarkan hasil pemeriksaan Kas serta bukti – bukti yang berada dalam pengurusan itu, kami menemui<br>
+    kenyataan/fakta sebagai berikut :
+  </div>
+  <div class="bap-teks">Jumlah uang yang kami hitung di muka pejabat tersebut terdiri dari:</div>
+
+  <table class="bap-items">
+    <colgroup>
+      <col style="width:66%">
+      <col style="width:7%">
+      <col style="width:27%">
+    </colgroup>
+    <tbody>
+      <tr>
+        <td class="lbl">
+          <span class="lbl-wrap">
+            <span>a. Uang kertas bank, uang recehan <strong>(Saldo Tunai)</strong></span>
+            <span class="leader"></span>
+          </span>
+        </td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_tunai|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl"><span class="lbl-wrap"><span>b. SP2D dan alat pembayaran lain-lainnya</span><span class="leader"></span></span></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.sp2d|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl"><span class="lbl-wrap"><span>c. <strong>Saldo bank</strong></span><span class="leader"></span></span></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_bank|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl"><span class="lbl-wrap"><span>d. Materai</span><span class="leader"></span></span></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.materai|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl"><span class="lbl-wrap"><span>e. Uang Muka Kerja</span><span class="leader"></span></span></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.uang_muka_kerja|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl"><span class="lbl-wrap"><span>f. Surat/Barang berharga yang diijinkan</span><span class="leader"></span></span></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.surat_berharga|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="total">
+        <td class="lbl">Total</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.total_fisik|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="bap-bku">
+    <colgroup>
+      <col style="width:68%">
+      <col style="width:6%">
+      <col style="width:26%">
+    </colgroup>
+    <tbody>
+      <tr>
+        <td class="lbl">a. Saldo Tunai BKU</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_tunai_bku|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">b. Saldo Bank BKU</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_bank_bku|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="garis">
+        <td class="lbl">Saldo uang menurut Buku Kas Umum, Register dll berjumlah</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.total_bku|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="tebal garis">
+        <td class="lbl">Perbedaan positif/negatif &nbsp;antara saldo kas dan saldo buku</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.selisih|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="bap-penjelasan">
+    <span>Penjelasan selisih :-</span>
+    <span></span>
+    <span>{{ data.bap.penjelasan_selisih }}</span>
+  </div>
+  <div class="bap-selisih-kecil">
+    Selisih &nbsp;&nbsp;&nbsp; Rp &nbsp;&nbsp;&nbsp; {{ data.bap.selisih|rupiah_sen_strip }}
+  </div>
+
+  <div class="bap-ttd">
+    <div class="kolom kiri">
+      <div class="jabatan">Kepala Sekolah {{ data.sekolah_singkat }}</div>
+      <div class="ruang"></div>
+      <div class="nama">{{ data.pejabat.nama_kepsek }}</div>
+      <div class="nip">{% if data.pejabat.nip_kepsek %}NIP {{ data.pejabat.nip_kepsek }}{% endif %}</div>
+    </div>
+    <div class="kolom kanan">
+      <div class="jabatan">Bendahara BOS {{ data.sekolah_singkat }}</div>
+      <div class="ruang"></div>
+      <div class="nama">{{ data.pejabat.nama_bendahara }}</div>
+      <div class="nip">{% if data.pejabat.nip_bendahara %}NIP {{ data.pejabat.nip_bendahara }}{% endif %}</div>
+    </div>
+  </div>
+</div>
+
+<div class="dok-page">
+  <div class="lamp-head">
+    <div class="lampiran">Lampiran</div>
+    <div class="register">Register Pemeriksaan Kas</div>
+  </div>
+
+  <div class="lamp-meta">
+    <div class="row"><span>Tanggal Pemeriksaan Kas</span><span>:</span><span>{{ data.bap.tanggal_periksa }}</span></div>
+    <div class="row"><span>Nama penutup/pemegang kas</span><span>:</span><span>{{ data.bap.nama_penutup }}</span></div>
+    <div class="row"><span>Tanggal penutupan kas</span><span>:</span><span>{{ data.bap.tanggal_tutup }}</span></div>
+  </div>
+
+  <table class="lamp-ringkas">
+    <colgroup>
+      <col style="width:62%">
+      <col style="width:4%">
+      <col style="width:7%">
+      <col style="width:27%">
+    </colgroup>
+    <tbody>
+      <tr>
+        <td class="lbl">Jumlah Total saldo awal {{ data.bap.label_saldo_awal }}</td>
+        <td class="sep">:</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_awal|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Jumlah Total Pengeluaran {{ data.bap.label_pengeluaran }}</td>
+        <td class="sep">:</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.total_pengeluaran|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Saldo Buku Kas Umum</td>
+        <td class="sep"></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_bku|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="bold garis-bawah">
+        <td class="lbl">Saldo &nbsp;Kas (Tunai dan Bank) Riil</td>
+        <td class="sep"></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_riil|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="garis-bawah">
+        <td class="lbl">Selisih</td>
+        <td class="sep"></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.selisih_lampiran|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="lamp-sub">Terdiri dari</div>
+  <div class="lamp-tunai">(1). Uang Tunai</div>
+  <div class="lamp-kertas">a. Uang Kertas</div>
+  <table class="lamp-pecahan">
+    <colgroup>
+      <col style="width:18%">
+      <col style="width:7%">
+      <col style="width:22%">
+      <col style="width:16%">
+      <col style="width:6%">
+      <col style="width:31%">
+    </colgroup>
+    <tbody>
+      {% for x in data.bap.kertas %}
+      <tr>
+        <td class="nama">Lembaran</td>
+        <td class="rp">Rp</td>
+        <td class="denom">{{ x.denom|rupiah_sen }}</td>
+        <td class="jml">{{ x.jumlah }} lembar</td>
+        <td class="eq">=</td>
+        <td class="num">Rp {{ x.nilai|rupiah_sen_strip }}</td>
+      </tr>
+      {% endfor %}
+      <tr class="subtotal">
+        <td colspan="5"></td>
+        <td class="num">Rp {{ data.bap.kertas_subtotal|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="lamp-kertas" style="margin-top:8pt">b. Uang Logam</div>
+  <table class="lamp-pecahan">
+    <colgroup>
+      <col style="width:18%">
+      <col style="width:7%">
+      <col style="width:22%">
+      <col style="width:16%">
+      <col style="width:6%">
+      <col style="width:31%">
+    </colgroup>
+    <tbody>
+      {% for x in data.bap.logam %}
+      <tr>
+        <td class="nama">{% if forloop.first %}Logam{% endif %}</td>
+        <td class="rp">Rp</td>
+        <td class="denom">{{ x.denom|rupiah_sen }}</td>
+        <td class="jml">{{ x.jumlah }} lembar</td>
+        <td class="eq">=</td>
+        <td class="num">Rp {{ x.nilai|rupiah_sen_strip }}</td>
+      </tr>
+      {% endfor %}
+      <tr class="subtotal">
+        <td colspan="5"></td>
+        <td class="num">Rp {{ data.bap.logam_subtotal|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="lamp-lain">
+    <colgroup>
+      <col style="width:78%">
+      <col style="width:5%">
+      <col style="width:5%">
+      <col style="width:12%">
+    </colgroup>
+    <tbody>
+      <tr class="bold garis-atas">
+        <td class="lbl" style="padding-left:10mm">Jumlah &nbsp;<strong>Uang Tunai</strong></td>
+        <td></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.jumlah_tunai|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">(2). Kertas berharga dan bagian kas yang diizinkan ordonasi (SP2D),<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;meterai dlsb.</td>
+        <td class="eq">=</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.kertas_berharga|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="bold">
+        <td class="lbl" style="padding-left:10mm">Saldo Bank</td>
+        <td class="eq">=</td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.saldo_bank_lampiran|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="bold garis-atas">
+        <td class="lbl" style="text-align:right; padding-right:22mm">Total</td>
+        <td></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.total_lampiran|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Selisih sebesar</td>
+        <td></td>
+        <td class="rp">Rp</td>
+        <td class="num">{{ data.bap.selisih_lampiran|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="lamp-penjelasan">
+    <span class="judul">Penjelasan Selisih :</span>
+    <span>{{ data.bap.penjelasan_selisih }}</span>
+  </div>
+  <div class="lamp-selisih">
+    Selisih &nbsp;&nbsp;&nbsp; Rp &nbsp;&nbsp;&nbsp; {{ data.bap.selisih_lampiran|rupiah_sen_strip }}
+  </div>
+
+  <div class="lamp-ttd">
+    <div class="row"><span>Jabatan</span><span>:</span><span>{{ data.bap.jabatan_bendahara }}</span></div>
+    <div class="row"><span>Tanda tangan</span><span>:</span><span></span></div>
+    <div class="ruang-ttd"></div>
+    <div class="row"><span>Nama</span><span>:</span><span>{{ data.bap.nama_penutup }}</span></div>
+  </div>
+</div>

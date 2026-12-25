@@ -1,0 +1,160 @@
+{% load bridge_extras %}
+<div class="dok-page">
+  <div class="ba-head">
+    <div>{{ data.ba.judul_1 }}</div>
+    <div>{{ data.ba.judul_2 }}</div>
+    <div>{{ data.ba.judul_3 }}</div>
+    <div>{{ data.ba.judul_4 }}</div>
+  </div>
+
+  <div class="ba-ident">
+    <div class="row"><span class="lbl">SEKOLAH</span><span>:</span><span>{{ data.sekolah_upper }}</span></div>
+    <div class="row"><span class="lbl">KAPANEWON</span><span>:</span><span>{{ data.kecamatan|upper }}</span></div>
+    <div class="row"><span class="lbl">KABUPATEN</span><span>:</span><span>{{ data.kabupaten }}</span></div>
+    <div class="row"><span class="lbl">PROVINSI</span><span>:</span><span>{{ data.provinsi }}</span></div>
+  </div>
+
+  <div class="ba-kalimat">{{ data.ba.kalimat }}</div>
+
+  <table class="ba-table">
+    <colgroup>
+      <col style="width:56%">
+      <col style="width:5%">
+      <col style="width:15%">
+      <col style="width:24%">
+    </colgroup>
+    <tbody>
+      <tr>
+        <th colspan="3" class="sec">{{ data.ba.section_awal }}</th>
+        <th rowspan="11" class="catatan">
+          CATATAN
+          <div class="ba-catatan-isi">{{ data.ba.catatan }}</div>
+        </th>
+      </tr>
+      <tr>
+        <td class="item">1. Saldo Rekening Bank {{ data.ba.label_sumber }}</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.saldo_awal_bank|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="item">2. Saldo Tunai {{ data.ba.label_sumber }}</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.saldo_awal_tunai|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="jumlah">
+        <td class="item">Jumlah saldo dana {{ data.ba.label_sumber }}</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.saldo_awal_total|rupiah_sen_strip }}</td>
+      </tr>
+
+      <tr>
+        <th colspan="3" class="sec">{{ data.ba.section_mutasi }}</th>
+      </tr>
+      <tr>
+        <td colspan="3" style="padding:0">
+          <table class="ba-mutasi">
+            <colgroup>
+              <col style="width:74%">
+              <col style="width:7%">
+              <col style="width:19%">
+            </colgroup>
+            <tbody>
+              <tr><td colspan="3" class="item">A. Mutasi Penambahan</td></tr>
+              <tr>
+                <td class="indent">1. Salur Dana</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.salur_dana|rupiah_sen_strip }}</td>
+              </tr>
+              <tr>
+                <td class="indent">2. Bunga Bank Jasa Giro</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.bunga|rupiah_sen_strip }}</td>
+              </tr>
+              <tr class="jumlah">
+                <td class="indent">Jumlah Mutasi Penambahan</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.penambahan_total|rupiah_sen_strip }}</td>
+              </tr>
+              <tr class="gap"><td colspan="3"></td></tr>
+              <tr><td colspan="3" class="item">B. Mutasi Pengurangan</td></tr>
+              <tr>
+                <td class="indent">1. Belanja Operasional</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.operasional|rupiah_sen_strip }}</td>
+              </tr>
+              <tr>
+                <td class="indent">2. Belanja Modal Peralatan Mesin</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.modal_peralatan|rupiah_sen_strip }}</td>
+              </tr>
+              <tr>
+                <td class="indent">3. Belanja Modal Aset Tetap Lainnya</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.modal_aset_lainnya|rupiah_sen_strip }}</td>
+              </tr>
+              <tr class="jumlah">
+                <td class="indent">Jumlah Mutasi Pengurangan</td>
+                <td class="rp">Rp.</td>
+                <td class="num">{{ data.ba.pengurangan_total|rupiah_sen_strip }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </td>
+      </tr>
+
+      <tr>
+        <th colspan="3" class="sec">{{ data.ba.section_akhir }}</th>
+      </tr>
+      <tr>
+        <td class="item">1. Saldo Rekening Bank {{ data.ba.label_sumber }}</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.saldo_akhir_bank|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="item">2. Saldo Tunai {{ data.ba.label_sumber }}</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.saldo_akhir_tunai|rupiah_sen_strip }}</td>
+      </tr>
+      <tr>
+        <td class="item">3. Bunga Bank</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.bunga_akhir|rupiah_sen_strip }}</td>
+      </tr>
+      <tr class="jumlah">
+        <td class="item">Jumlah saldo dana {{ data.ba.label_sumber }}</td>
+        <td class="rp">Rp.</td>
+        <td class="num">{{ data.ba.saldo_akhir_total|rupiah_sen_strip }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="ba-rincian">
+    Rincian masing-masing Satdik terlampir yang merupakan bagian tidak terpisahkan dari berita acara<br>
+    ini
+  </div>
+
+  <div class="ba-ttd">
+    <div class="judul">PETUGAS REKON</div>
+    <div class="baris">
+      <span class="no">1. Petugas 1</span>
+      <span class="nama">1. {{ data.petugas.petugas_1|default:"……………………" }}</span>
+      <span class="ttd"></span>
+    </div>
+    <div class="baris">
+      <span class="no">2. Petugas 2</span>
+      <span class="nama">2. {{ data.petugas.petugas_2|default:"……………………" }}</span>
+      <span class="ttd"></span>
+    </div>
+    <div class="menyetujui">MENYETUJUI</div>
+    <div class="baris setuju">
+      <span class="no">1. Kepala Sekolah</span>
+      <span class="nama">1. {{ data.pejabat.nama_kepsek }}</span>
+      <span class="ttd"></span>
+    </div>
+    <div class="baris setuju">
+      <span class="no">2. Bendahara</span>
+      <span class="nama">2. {{ data.pejabat.nama_bendahara }}</span>
+      <span class="ttd"></span>
+    </div>
+  </div>
+</div>

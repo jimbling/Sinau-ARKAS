@@ -22,6 +22,7 @@ from .mapping import (
     format_tanggal_singkat,
     kelompok_otomatis,
     nama_singkat_sekolah,
+    terbilang,
     terbilang_rupiah,
 )
 from .pajak import PAJAK_FIELDS, hitung_pajak_otomatis, total_pajak
@@ -39,6 +40,7 @@ from .models import (
     SaldoAwalBulanan,
     SumberDana,
     Transaksi,
+    RekonPeriode,
 )
 
 KODE_BKU_REALISASI = ("BNU", "BPU")
@@ -1969,3 +1971,631 @@ def data_slip_bend26(trx: Transaksi, profil: ProfilSekolah, penjab: PenjabTahun 
 
 def penjab_untuk_tahun(tahun: int) -> PenjabTahun | None:
     return PenjabTahun.objects.filter(tahun=tahun).first()
+
+
+# ---------------------------------------------------------------------------
+# Rekonsiliasi bulanan & akhir tahun
+# ---------------------------------------------------------------------------
+# Urutan baris Form Rekapitulasi BOS (mengikuti formulir acuan).
+REKON_BARIS_BELANJA: list[tuple[str, str, str]] = [
+    ("HONORARIUM", "Belanja Honorarium", "barjas"),
+    ("PAKAI_HABIS", "Belanja BHP", "barjas"),
+    ("PEMELIHARAAN", "Belanja Pemeliharaan", "barjas"),
+    ("PERJALANAN_DINAS", "Belanja SPPD", "barjas"),
+    ("JASA", "Belanja Jasa", "barjas"),
+    ("PERALATAN_MESIN", "Belanja Peralatan dan Mesin", "modal"),
+    ("ASET_TETAP_LAINNYA", "Belanja Aset Tetap Lainnya (Buku)", "modal"),
+]
+REKON_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+REKON_PECAHAN_KERTAS = [100000, 50000, 20000, 10000, 5000, 2000, 1000]
+REKON_PECAHAN_LOGAM = [1000, 500, 200, 100]
+
+
+def _rekon_int(nilai, default: int = 0) -> int:
+    if nilai is None or nilai == "":
+        return default
+    try:
+        return int(round(float(str(nilai).replace(".", "").replace(",", "."))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _rekon_nilai(ov: dict, kunci: str, bawaan: int) -> int:
+    """Ambil override angka bila ada (termasuk 0), selain itu pakai nilai bawaan."""
+    if isinstance(ov, dict) and kunci in ov and ov.get(kunci) not in (None, ""):
+        return _rekon_int(ov.get(kunci), bawaan)
+    return int(bawaan)
+
+
+def _rekon_tanggal_dari_teks(nilai) -> date | None:
+    if not nilai:
+        return None
+    if isinstance(nilai, date):
+        return nilai
+    try:
+        return date.fromisoformat(str(nilai)[:10])
+    except ValueError:
+        return None
+
+
+def _rekon_kata_tanggal(tanggal: date) -> dict[str, str]:
+    """Komponen kalimat tanggal resmi: hari, tanggal dalam kata, bulan, tahun."""
+    return {
+        "hari": REKON_HARI[tanggal.weekday()],
+        "tanggal_kata": " ".join(terbilang(tanggal.day).split()).title(),
+        "bulan_kata": BULAN_ID[tanggal.month - 1],
+        "tahun_kata": terbilang(tanggal.year).lower(),
+    }
+
+
+def _rekon_tanpa_awalan(teks: str, awalan: tuple[str, ...]) -> str:
+    hasil = (teks or "").strip()
+    for prefix in awalan:
+        if hasil.lower().startswith(prefix.lower()):
+            return hasil[len(prefix):].strip(" .")
+    return hasil
+
+
+def _rekon_pilih_sumber() -> tuple[SumberDana | None, SumberDana | None]:
+    """Cari sumber dana BOS Reguler & BOS Kinerja dari database (untuk kolom Form Rekap)."""
+    daftar = list(SumberDana.objects.all())
+
+    def cari(kata: str, kecuali: tuple[str, ...] = ()) -> SumberDana | None:
+        cocok = [
+            s for s in daftar
+            if kata in (s.nama or "").lower() and not any(x in (s.nama or "").lower() for x in kecuali)
+        ]
+        if not cocok:
+            return None
+        cocok.sort(
+            key=lambda s: (
+                0 if (s.nama or "").lower().strip() in (f"bos {kata}", f"bosp {kata}") else 1,
+                0 if "silpa" not in (s.nama or "").lower() else 1,
+                s.id,
+            )
+        )
+        return cocok[0]
+
+    reguler = cari("reguler", ("paud",))
+    kinerja = cari("kinerja", ("silpa",))
+    return reguler, kinerja
+
+
+def _rekon_kolom_rekap(sumber: SumberDana | None) -> tuple[SumberDana | None, SumberDana | None]:
+    reguler, kinerja = _rekon_pilih_sumber()
+    if sumber is None:
+        return reguler, kinerja
+    low = (sumber.nama or "").lower()
+    if "reguler" in low and "kinerja" not in low:
+        reguler = sumber
+    elif "kinerja" in low:
+        kinerja = sumber
+    else:
+        # Sumber non-BOS: tampilkan sebagai kolom reguler dan tanpa kinerja.
+        return sumber, None
+    return reguler, kinerja
+
+
+def _rekon_label_sumber(sumber: SumberDana | None, kapital: bool = True) -> str:
+    nama = (sumber.nama if sumber else "BOS Reguler") or "BOS Reguler"
+    low = nama.lower()
+    if "bos reguler" in low:
+        teks = "BOSP Reguler"
+    elif "bos kinerja" in low:
+        teks = "BOSP Kinerja"
+    else:
+        teks = nama.strip()
+    return teks.upper() if kapital else teks
+
+
+def _rekon_petugas_terpisah(rekon: RekonPeriode, ov: dict) -> tuple[str, str]:
+    satu = (rekon.petugas_rekon or "").strip()
+    dua = (rekon.petugas_rekon_2 or "").strip()
+    if not dua and ("\n" in satu or ";" in satu):
+        bagian = [b.strip() for b in satu.replace(";", "\n").splitlines() if b.strip()]
+        if bagian:
+            satu = bagian[0]
+            dua = bagian[1] if len(bagian) > 1 else ""
+    if ov.get("petugas_1") not in (None, ""):
+        satu = str(ov.get("petugas_1")).strip()
+    if ov.get("petugas_2") not in (None, ""):
+        dua = str(ov.get("petugas_2")).strip()
+    return satu, dua
+
+
+def _rekon_ringkas_mutasi(tahun: int, tanggal_awal: date, tanggal_akhir: date, sumber: SumberDana | None) -> dict[str, Any]:
+    """Ringkas mutasi kas satu sumber dana dalam rentang tanggal."""
+    kosong = {
+        "jumlah_trx": 0,
+        "bank_net": 0,
+        "tunai_net": 0,
+        "salur_dana": 0,
+        "bunga": 0,
+        "penerimaan_total": 0,
+        "operasional": 0,
+        "modal_peralatan": 0,
+        "modal_aset_lainnya": 0,
+        "pengurangan_total": 0,
+        "kategori": {},
+    }
+    if sumber is None:
+        return kosong
+    qs = (
+        Transaksi.objects.filter(
+            tahun=tahun,
+            tanggal__gte=tanggal_awal,
+            tanggal__lte=tanggal_akhir,
+            sumber_dana=sumber,
+            ada_di_arkas=True,
+        )
+        .select_related("kelompok")
+        .order_by("tanggal", "id")
+    )
+    bank_net = tunai_net = 0
+    salur = bunga = 0
+    operasional = modal_peralatan = modal_aset_lainnya = 0
+    kategori: dict[str, int] = defaultdict(int)
+    jumlah_trx = 0
+    for trx in qs:
+        nilai = int(trx.saldo or 0)
+        if nilai <= 0:
+            continue
+        jumlah_trx += 1
+        masuk_bku = (trx.kode_bku or "").upper() == "BNU"
+        if trx.jenis_mutasi == Transaksi.JENIS_TRANSFER:
+            # Tarik tunai/pergeseran: perpindahan antar pos (bank <-> tunai), net nol.
+            delta = nilai if masuk_bku else -nilai
+            if trx.pos_kas == Transaksi.POS_TUNAI:
+                tunai_net += delta
+            else:
+                bank_net += delta
+            continue
+        kode = trx.kelompok.kode if trx.kelompok_id and trx.kelompok else ""
+        # Kriteria realisasi sama dengan rekap_tahun: BNU/BPU berkelompok
+        # (termasuk BNU PENERIMAAN berkelompok seperti pada formulir ARKAS).
+        realisasi = bool(kode) and (trx.jenis_mutasi in JENIS_REALISASI)
+        if realisasi:
+            # Dalam laporan rekonsiliasi, transaksi realisasi mengurangi kas.
+            if trx.pos_kas == Transaksi.POS_TUNAI:
+                tunai_net -= nilai
+            else:
+                bank_net -= nilai
+            kategori[kode] += nilai
+            if kode == "PERALATAN_MESIN":
+                modal_peralatan += nilai
+            elif kode == "ASET_TETAP_LAINNYA":
+                modal_aset_lainnya += nilai
+            else:
+                operasional += nilai
+            continue
+        if masuk_bku:
+            if trx.pos_kas == Transaksi.POS_TUNAI:
+                tunai_net += nilai
+            else:
+                bank_net += nilai
+            uraian = (trx.uraian or "").lower()
+            if "bunga" in uraian or "jasa giro" in uraian:
+                bunga += nilai
+            else:
+                salur += nilai
+        else:
+            # BPU non-transfer di luar kelompok realisasi (mis. setoran pajak).
+            if trx.pos_kas == Transaksi.POS_TUNAI:
+                tunai_net -= nilai
+            else:
+                bank_net -= nilai
+            operasional += nilai
+    return {
+        "jumlah_trx": jumlah_trx,
+        "bank_net": bank_net,
+        "tunai_net": tunai_net,
+        "salur_dana": salur,
+        "bunga": bunga,
+        "penerimaan_total": salur + bunga,
+        "operasional": operasional,
+        "modal_peralatan": modal_peralatan,
+        "modal_aset_lainnya": modal_aset_lainnya,
+        "pengurangan_total": operasional + modal_peralatan + modal_aset_lainnya,
+        "kategori": dict(kategori),
+    }
+
+
+def _rekon_pecahan_default(nilai: int, denoms: list[int]) -> list[dict[str, int]]:
+    sisa = max(int(nilai or 0), 0)
+    baris = []
+    for d in denoms:
+        jumlah, sisa = divmod(sisa, d)
+        baris.append({"denom": d, "jumlah": jumlah, "nilai": jumlah * d})
+    return baris
+
+
+def _rekon_pecahan_terapkan(baris: list[dict[str, int]], ov: dict | None) -> None:
+    if not isinstance(ov, dict):
+        return
+    for item in baris:
+        kunci = str(item["denom"])
+        if kunci in ov and ov[kunci] not in (None, ""):
+            jumlah = max(_rekon_int(ov[kunci], item["jumlah"]), 0)
+            item["jumlah"] = jumlah
+            item["nilai"] = jumlah * item["denom"]
+
+
+def get_rekon_data(rekon: RekonPeriode) -> dict[str, Any]:
+    """Hitung data lengkap dokumen rekonsiliasi (Form Rekap, BA, BAP) dari transaksi.
+
+    Semua angka dihitung ulang dari ``Transaksi`` dan saldo awal BKU; nilai di
+    ``rekon.penyesuaian`` (JSON) menimpa hasil otomatis per dokumen tanpa
+    mengubah data transaksi asli. Struktur kunci JSON yang didukung:
+
+    ``tanggal`` (YYYY-MM-DD), ``tempat`` (str),
+    ``pejabat``: nama_kepsek, nip_kepsek, nama_bendahara, nip_bendahara,
+    ``petugas_1``, ``petugas_2``,
+    ``rekap``: saldo_awal, penerimaan_reguler, penerimaan_kinerja, saldo_akhir,
+    ``realisasi``: {REGULER: {KODE: n}, KINERJA: {KODE: n}},
+    ``ba``: saldo_awal_bank, saldo_awal_tunai, salur_dana, bunga_bank,
+    belanja_operasional, belanja_modal_peralatan, belanja_modal_aset_lainnya,
+    saldo_akhir_bank, saldo_akhir_tunai, bunga_bank_akhir, catatan,
+    ``bap``: saldo_tunai, saldo_bank, sp2d, materai, uang_muka_kerja,
+    surat_berharga, saldo_tunai_bku, saldo_bank_bku, tanggal_periksa,
+    tanggal_tutup, penjelasan_selisih, jabatan_bendahara,
+    pecahan: {kertas: {denom: jumlah}, logam: {denom: jumlah}}.
+    """
+    tahun = int(rekon.tahun)
+    is_tahunan = rekon.tipe == RekonPeriode.TIPE_TAHUNAN
+    bulan = 12 if is_tahunan else int(rekon.bulan or 1)
+    bulan_awal = 1 if is_tahunan else bulan
+    tanggal_awal = date(tahun, bulan_awal, 1)
+    tanggal_akhir = date(tahun, bulan, calendar.monthrange(tahun, bulan)[1])
+
+    profil = ProfilSekolah.ambil()
+    penjab = penjab_untuk_tahun(tahun)
+    sumber = rekon.sumber_dana
+    if sumber is None:
+        reguler_default, _ = _rekon_pilih_sumber()
+        sumber = reguler_default or SumberDana.objects.order_by("id").first()
+
+    ov = rekon.penyesuaian if isinstance(rekon.penyesuaian, dict) else {}
+    if not isinstance(ov, dict):
+        ov = {}
+
+    # Tanggal dokumen (override JSON > field tanggal_rekon > akhir bulan/tahun).
+    tanggal = _rekon_tanggal_dari_teks(ov.get("tanggal")) or rekon.tanggal_rekon or tanggal_akhir
+    kata = _rekon_kata_tanggal(tanggal)
+    bulan_prev = BULAN_ID[bulan - 2] if (not is_tahunan and bulan > 1) else BULAN_ID[11]
+    tempat = str(ov.get("tempat") or profil.tempat_ttd or "").strip()
+
+    # Identitas sekolah.
+    sekolah = (profil.nama or "").strip()
+    sekolah_singkat = nama_singkat_sekolah(sekolah)
+    sekolah_upper = sekolah.upper()
+    kecamatan = _rekon_tanpa_awalan(profil.kecamatan or "", ("Kapanewon", "Kecamatan"))
+    kabupaten = (profil.kabupaten or "").strip()
+    provinsi = _rekon_tanpa_awalan(profil.provinsi or "", ("D.I.", "DI", "Daerah Istimewa")).strip(" .")
+
+    # Pejabat: override > PenjabTahun (database) > user FK.
+    pejabat_ov = ov.get("pejabat") if isinstance(ov.get("pejabat"), dict) else {}
+
+    def _nama_akun(user) -> str:
+        if not user:
+            return ""
+        return (user.get_full_name() or user.get_username() or "").strip()
+
+    nama_kepsek = str(pejabat_ov.get("nama_kepsek") or ov.get("nama_kepsek") or "").strip()
+    if not nama_kepsek:
+        nama_kepsek = ((penjab.nama_kepsek if penjab else "") or _nama_akun(rekon.kepala_sekolah) or "").strip()
+    nip_kepsek = str(pejabat_ov.get("nip_kepsek") or ov.get("nip_kepsek") or "").strip()
+    if not nip_kepsek:
+        nip_kepsek = ((penjab.nip_kepsek if penjab else "") or "").strip()
+    nama_bendahara = str(pejabat_ov.get("nama_bendahara") or ov.get("nama_bendahara") or "").strip()
+    if not nama_bendahara:
+        nama_bendahara = ((penjab.nama_bendahara if penjab else "") or _nama_akun(rekon.bendahara) or "").strip()
+    nip_bendahara = str(pejabat_ov.get("nip_bendahara") or ov.get("nip_bendahara") or "").strip()
+    if not nip_bendahara:
+        nip_bendahara = ((penjab.nip_bendahara if penjab else "") or "").strip()
+    petugas_1, petugas_2 = _rekon_petugas_terpisah(rekon, ov)
+
+    # ------------------------------------------------------------------
+    # Hitungan dasar per sumber dana
+    # ------------------------------------------------------------------
+    reg_fund, kin_fund = _rekon_kolom_rekap(sumber)
+    label_sumber = _rekon_label_sumber(sumber, kapital=True)
+    label_sumber_title = _rekon_label_sumber(sumber, kapital=False)
+
+    def _awal_fund(fund: SumberDana | None) -> dict[str, Any]:
+        if fund is None:
+            return {"bank": 0, "tunai": 0, "ada": False, "asal": ""}
+        return saldo_awal_efektif(tahun, bulan_awal, fund.id)
+
+    def _mutasi_fund(fund: SumberDana | None) -> dict[str, Any]:
+        return _rekon_ringkas_mutasi(tahun, tanggal_awal, tanggal_akhir, fund)
+
+    mutasi_sumber = _mutasi_fund(sumber)
+    awal_sumber = _awal_fund(sumber)
+
+    ba_ov = ov.get("ba") if isinstance(ov.get("ba"), dict) else {}
+    bap_ov = ov.get("bap") if isinstance(ov.get("bap"), dict) else {}
+    rekap_ov = ov.get("rekap") if isinstance(ov.get("rekap"), dict) else {}
+
+    # Saldo awal & akhir BA (override saldo awal memengaruhi saldo akhir otomatis).
+    ba_awal_bank = _rekon_nilai(ba_ov, "saldo_awal_bank", int(awal_sumber.get("bank") or 0))
+    ba_awal_tunai = _rekon_nilai(ba_ov, "saldo_awal_tunai", int(awal_sumber.get("tunai") or 0))
+    ba_awal_total = ba_awal_bank + ba_awal_tunai
+    ba_salur = _rekon_nilai(ba_ov, "salur_dana", int(mutasi_sumber["salur_dana"]))
+    ba_bunga = _rekon_nilai(ba_ov, "bunga_bank", int(mutasi_sumber["bunga"]))
+    ba_penambahan_total = ba_salur + ba_bunga
+    ba_operasional = _rekon_nilai(ba_ov, "belanja_operasional", int(mutasi_sumber["operasional"]))
+    ba_modal_pm = _rekon_nilai(ba_ov, "belanja_modal_peralatan", int(mutasi_sumber["modal_peralatan"]))
+    ba_modal_atl = _rekon_nilai(ba_ov, "belanja_modal_aset_lainnya", int(mutasi_sumber["modal_aset_lainnya"]))
+    ba_pengurangan_total = ba_operasional + ba_modal_pm + ba_modal_atl
+    ba_akhir_bank = _rekon_nilai(ba_ov, "saldo_akhir_bank", ba_awal_bank + int(mutasi_sumber["bank_net"]))
+    ba_akhir_tunai = _rekon_nilai(ba_ov, "saldo_akhir_tunai", ba_awal_tunai + int(mutasi_sumber["tunai_net"]))
+    ba_bunga_akhir = _rekon_nilai(ba_ov, "bunga_bank_akhir", 0)
+    ba_akhir_total = ba_akhir_bank + ba_akhir_tunai + ba_bunga_akhir
+    ba_catatan = str(ba_ov.get("catatan") or "").strip()
+
+    # ------------------------------------------------------------------
+    # Form Rekapitulasi BOS (kolom REGULER & KINERJA)
+    # ------------------------------------------------------------------
+    def _rekap_fund(fund: SumberDana | None, kolom: str) -> dict[str, Any]:
+        awal = _awal_fund(fund)
+        mut = _mutasi_fund(fund)
+        bank = int(awal.get("bank") or 0)
+        tunai = int(awal.get("tunai") or 0)
+        # Penyesuaian saldo awal BA untuk sumber terpilih ikut dipakai di kolom rekap.
+        if fund is not None and sumber is not None and fund.id == sumber.id:
+            if "saldo_awal_bank" in ba_ov and ba_ov.get("saldo_awal_bank") not in (None, ""):
+                bank = _rekon_int(ba_ov.get("saldo_awal_bank"), bank)
+            if "saldo_awal_tunai" in ba_ov and ba_ov.get("saldo_awal_tunai") not in (None, ""):
+                tunai = _rekon_int(ba_ov.get("saldo_awal_tunai"), tunai)
+        kategori = {kode: int(mut["kategori"].get(kode, 0)) for kode, _, _ in REKON_BARIS_BELANJA}
+        real_ov = rekap_ov.get("realisasi") if isinstance(rekap_ov.get("realisasi"), dict) else {}
+        kolom_ov = real_ov.get(kolom) if isinstance(real_ov.get(kolom), dict) else {}
+        for kode in list(kategori):
+            if kode in kolom_ov and kolom_ov.get(kode) not in (None, ""):
+                kategori[kode] = _rekon_int(kolom_ov.get(kode), kategori[kode])
+        return {
+            "awal_bank": bank,
+            "awal_tunai": tunai,
+            "awal_total": bank + tunai,
+            "penerimaan": int(mut["penerimaan_total"]),
+            "kategori": kategori,
+            "mutasi": mut,
+        }
+
+    rekap_reg = _rekap_fund(reg_fund, "REGULER")
+    rekap_kin = _rekap_fund(kin_fund, "KINERJA")
+
+    baris_rekap = []
+    total_barjas = {"REGULER": 0, "KINERJA": 0}
+    total_modal = {"REGULER": 0, "KINERJA": 0}
+    for nomor, (kode, label, grup) in enumerate(REKON_BARIS_BELANJA, start=1):
+        nilai_reg = rekap_reg["kategori"].get(kode, 0)
+        nilai_kin = rekap_kin["kategori"].get(kode, 0)
+        if grup == "barjas":
+            total_barjas["REGULER"] += nilai_reg
+            total_barjas["KINERJA"] += nilai_kin
+        else:
+            total_modal["REGULER"] += nilai_reg
+            total_modal["KINERJA"] += nilai_kin
+        baris_rekap.append(
+            {
+                "no": nomor,
+                "kode": kode,
+                "label": label,
+                "grup": grup,
+                "reguler": nilai_reg,
+                "kinerja": nilai_kin,
+            }
+        )
+    rekap_total = {
+        "REGULER": total_barjas["REGULER"] + total_modal["REGULER"],
+        "KINERJA": total_barjas["KINERJA"] + total_modal["KINERJA"],
+    }
+    penerimaan_reg = _rekon_nilai(rekap_ov, "penerimaan_reguler", rekap_reg["penerimaan"])
+    penerimaan_kin = _rekon_nilai(rekap_ov, "penerimaan_kinerja", rekap_kin["penerimaan"])
+    saldo_awal_rekap = _rekon_nilai(
+        rekap_ov, "saldo_awal", rekap_reg["awal_total"] + rekap_kin["awal_total"]
+    )
+    total_pendapatan = saldo_awal_rekap + penerimaan_reg + penerimaan_kin
+    total_realisasi_reg = rekap_total["REGULER"]
+    total_realisasi_kin = rekap_total["KINERJA"]
+    total_realisasi = total_realisasi_reg + total_realisasi_kin
+    saldo_akhir_rekap = _rekon_nilai(rekap_ov, "saldo_akhir", total_pendapatan - total_realisasi)
+
+    periode_teks = f"Tahun {tahun}" if is_tahunan else f"{kata['bulan_kata']} {tahun}"
+    rekap_saldo_label = f"Saldo Awal Tahun {tahun}" if is_tahunan else f"Saldo Akhir {bulan_prev}"
+    rekap = {
+        "judul": "FORM REKAPITULASI BOS TAHUNAN" if is_tahunan else "FORM REKAPITULASI BOS BULANAN",
+        "periode_judul": f"PERIODE TAHUN {tahun}" if is_tahunan else f"PERIODE {kata['bulan_kata'].upper()} {tahun}",
+        "tahun_judul": f"TAHUN {tahun}",
+        "saldo_awal": saldo_awal_rekap,
+        "saldo_awal_label": rekap_saldo_label,
+        "penerimaan_reguler": penerimaan_reg,
+        "penerimaan_kinerja": penerimaan_kin,
+        "label_penerimaan_reguler": f"Penerimaan BOSP Reguler {'Tahun' if is_tahunan else 'Periode'} {periode_teks}",
+        "label_penerimaan_kinerja": f"Penerimaan BOSP Kinerja {'Tahun' if is_tahunan else 'Periode'} {periode_teks}",
+        "total_pendapatan": total_pendapatan,
+        "total_realisasi_label": f"Total Realisasi Belanja (Tahun {tahun})" if is_tahunan else f"Total Realisasi Belanja ({periode_teks})",
+        "total_realisasi": total_realisasi,
+        "saldo_akhir": saldo_akhir_rekap,
+        "saldo_akhir_label": (
+            f"Saldo Per 31 Desember {tahun}" if is_tahunan else f"Saldo Per {tanggal_akhir.day} {kata['bulan_kata']} {tahun}"
+        ),
+        "baris": baris_rekap,
+        "total_barjas_reguler": total_barjas["REGULER"],
+        "total_barjas_kinerja": total_barjas["KINERJA"],
+        "total_modal_reguler": total_modal["REGULER"],
+        "total_modal_kinerja": total_modal["KINERJA"],
+        "total_realisasi_reguler": total_realisasi_reg,
+        "total_realisasi_kinerja": total_realisasi_kin,
+    }
+
+    # ------------------------------------------------------------------
+    # BA Rekonsiliasi
+    # ------------------------------------------------------------------
+    if is_tahunan:
+        ba_judul_3 = f"SALDO DANA {label_sumber} SEKOLAH DASAR TAHUN {tahun}"
+        ba_judul_4 = f"REKONSILIASI AKHIR TAHUN ANGGARAN {tahun}"
+        ba_kalimat = (
+            f"Pada Hari ini {kata['hari']} Tanggal {kata['tanggal_kata']} Bulan {kata['bulan_kata']} "
+            f"Tahun {' '.join(terbilang(tahun).split()).title()} telah dilaksanakan Rekonsiliasi Akhir Tahun "
+            f"atas saldo awal dan saldo akhir dana {label_sumber_title} Tahun Anggaran {tahun} "
+            f"dengan uraian sebagai berikut :"
+        )
+        ba_akhir_judul = f"TAHUN {tahun}"
+    else:
+        ba_judul_3 = f"SALDO DANA {label_sumber} SEKOLAH DASAR BULAN {kata['bulan_kata'].upper()}"
+        ba_judul_4 = f"TAHUN ANGGARAN {tahun}"
+        ba_kalimat = (
+            f"Pada Hari ini {kata['hari']} Tanggal {kata['tanggal_kata']} Bulan {kata['bulan_kata']} "
+            f"Tahun {' '.join(terbilang(tahun).split()).title()} telah dilaksanakan Rekonsiliasi "
+            f"atas saldo awal dan saldo akhir dana {label_sumber_title} untuk Bulan {kata['bulan_kata']} "
+            f"Tahun {tahun} dengan uraian sebagai berikut :"
+        )
+        ba_akhir_judul = f"BULAN {kata['bulan_kata'].upper()} TAHUN {tahun}"
+    ba_awal_judul = f"TAHUN {tahun}" if is_tahunan else f"BULAN {kata['bulan_kata'].upper()} TAHUN {tahun}"
+    ba = {
+        "judul_1": f"FORM BERITA ACARA REKONSILIASI DANA {label_sumber}",
+        "judul_2": "BERITA ACARA REKONSILIASI",
+        "judul_3": ba_judul_3,
+        "judul_4": ba_judul_4,
+        "kalimat": ba_kalimat,
+        "label_sumber": label_sumber,
+        "section_awal": f"SALDO AWAL DANA {label_sumber} {ba_awal_judul}",
+        "section_mutasi": f"MUTASI DANA {label_sumber} {ba_awal_judul}",
+        "section_akhir": f"SALDO AKHIR DANA {label_sumber} {ba_akhir_judul}",
+        "saldo_awal_bank": ba_awal_bank,
+        "saldo_awal_tunai": ba_awal_tunai,
+        "saldo_awal_total": ba_awal_total,
+        "salur_dana": ba_salur,
+        "bunga": ba_bunga,
+        "penambahan_total": ba_penambahan_total,
+        "operasional": ba_operasional,
+        "modal_peralatan": ba_modal_pm,
+        "modal_aset_lainnya": ba_modal_atl,
+        "pengurangan_total": ba_pengurangan_total,
+        "saldo_akhir_bank": ba_akhir_bank,
+        "saldo_akhir_tunai": ba_akhir_tunai,
+        "bunga_akhir": ba_bunga_akhir,
+        "saldo_akhir_total": ba_akhir_total,
+        "catatan": ba_catatan,
+    }
+
+    # ------------------------------------------------------------------
+    # BAP Pemeriksaan Kas
+    # ------------------------------------------------------------------
+    bap_tunai = _rekon_nilai(bap_ov, "saldo_tunai", ba_akhir_tunai)
+    bap_bank = _rekon_nilai(bap_ov, "saldo_bank", ba_akhir_bank)
+    bap_sp2d = _rekon_nilai(bap_ov, "sp2d", 0)
+    bap_materai = _rekon_nilai(bap_ov, "materai", 0)
+    bap_uang_muka = _rekon_nilai(bap_ov, "uang_muka_kerja", 0)
+    bap_surat = _rekon_nilai(bap_ov, "surat_berharga", 0)
+    bap_total_fisik = bap_tunai + bap_sp2d + bap_bank + bap_materai + bap_uang_muka + bap_surat
+    bap_tunai_bku = _rekon_nilai(bap_ov, "saldo_tunai_bku", ba_akhir_tunai)
+    bap_bank_bku = _rekon_nilai(bap_ov, "saldo_bank_bku", ba_akhir_bank)
+    bap_total_bku = bap_tunai_bku + bap_bank_bku
+    bap_selisih = bap_total_fisik - bap_total_bku
+
+    pecahan_ov = bap_ov.get("pecahan") if isinstance(bap_ov.get("pecahan"), dict) else {}
+    kertas = _rekon_pecahan_default(bap_tunai, REKON_PECAHAN_KERTAS)
+    sisa_kertas = max(bap_tunai, 0) - sum(x["nilai"] for x in kertas)
+    logam = _rekon_pecahan_default(max(sisa_kertas, 0), REKON_PECAHAN_LOGAM)
+    _rekon_pecahan_terapkan(kertas, pecahan_ov.get("kertas"))
+    _rekon_pecahan_terapkan(logam, pecahan_ov.get("logam"))
+    kertas_subtotal = sum(x["nilai"] for x in kertas)
+    logam_subtotal = sum(x["nilai"] for x in logam)
+    jumlah_tunai = kertas_subtotal + logam_subtotal
+    kertas_berharga = bap_sp2d + bap_materai + bap_uang_muka + bap_surat
+    total_lampiran = jumlah_tunai + kertas_berharga + bap_bank
+    selisih_lampiran = total_lampiran - bap_total_bku
+
+    tgl_periksa = _rekon_tanggal_dari_teks(bap_ov.get("tanggal_periksa")) or tanggal
+    tgl_tutup = _rekon_tanggal_dari_teks(bap_ov.get("tanggal_tutup")) or tanggal
+    penjelasan = str(bap_ov.get("penjelasan_selisih") or "").strip()
+    jabatan_bendahara = str(bap_ov.get("jabatan_bendahara") or "").strip() or "Bendahara Pengeluaran"
+    if is_tahunan:
+        bap_label_awal = "Januari"
+        bap_label_pengeluaran = f"Tahun {tahun}"
+    else:
+        bap_label_awal = kata["bulan_kata"]
+        bap_label_pengeluaran = f"{kata['bulan_kata']} {tahun}"
+    bap = {
+        "kalimat": (
+            f"Pada hari ini {kata['hari']}, tanggal {kata['tanggal_kata']} Bulan {kata['bulan_kata']} "
+            f"tahun {kata['tahun_kata']}, yang bertanda tangan di bawah ini, Saya:"
+        ),
+        "ks_nama": nama_kepsek,
+        "ks_nip": nip_kepsek,
+        "ks_jabatan": f"Kepala {sekolah}".strip(),
+        "bendahara_nama": nama_bendahara,
+        "bendahara_nip": nip_bendahara,
+        "bendahara_jabatan": f"Bendahara BOS {sekolah_singkat}".strip(),
+        "saldo_tunai": bap_tunai,
+        "sp2d": bap_sp2d,
+        "saldo_bank": bap_bank,
+        "materai": bap_materai,
+        "uang_muka_kerja": bap_uang_muka,
+        "surat_berharga": bap_surat,
+        "total_fisik": bap_total_fisik,
+        "saldo_tunai_bku": bap_tunai_bku,
+        "saldo_bank_bku": bap_bank_bku,
+        "total_bku": bap_total_bku,
+        "selisih": bap_selisih,
+        "penjelasan_selisih": penjelasan,
+        "tanggal_periksa": format_tanggal_panjang(tgl_periksa),
+        "tanggal_tutup": format_tanggal_panjang(tgl_tutup),
+        "nama_penutup": nama_bendahara,
+        "saldo_awal": ba_awal_total,
+        "label_saldo_awal": bap_label_awal,
+        "label_pengeluaran": bap_label_pengeluaran,
+        "total_pengeluaran": ba_pengurangan_total,
+        "saldo_bku": bap_total_bku,
+        "saldo_riil": bap_total_fisik,
+        "kertas": kertas,
+        "logam": logam,
+        "kertas_subtotal": kertas_subtotal,
+        "logam_subtotal": logam_subtotal,
+        "jumlah_tunai": jumlah_tunai,
+        "kertas_berharga": kertas_berharga,
+        "saldo_bank_lampiran": bap_bank,
+        "total_lampiran": total_lampiran,
+        "selisih_lampiran": selisih_lampiran,
+        "jabatan_bendahara": jabatan_bendahara,
+    }
+
+    return {
+        "rekon": rekon,
+        "tahun": tahun,
+        "bulan": bulan,
+        "tipe": rekon.tipe,
+        "is_tahunan": is_tahunan,
+        "tanggal": tanggal,
+        "hari": kata["hari"],
+        "tanggal_kata": kata["tanggal_kata"],
+        "bulan_kata": kata["bulan_kata"],
+        "tahun_kata": kata["tahun_kata"],
+        "bulan_prev": bulan_prev,
+        "tempat": tempat,
+        "profil": profil,
+        "sekolah": sekolah,
+        "sekolah_upper": sekolah_upper,
+        "sekolah_singkat": sekolah_singkat,
+        "kecamatan": kecamatan,
+        "kabupaten": kabupaten,
+        "provinsi": provinsi,
+        "sumber": sumber,
+        "label_sumber": label_sumber,
+        "label_sumber_title": label_sumber_title,
+        "pejabat": {
+            "nama_kepsek": nama_kepsek,
+            "nip_kepsek": nip_kepsek,
+            "nama_bendahara": nama_bendahara,
+            "nip_bendahara": nip_bendahara,
+        },
+        "petugas": {"petugas_1": petugas_1, "petugas_2": petugas_2},
+        "rekap": rekap,
+        "ba": ba,
+        "bap": bap,
+        "ada_transaksi": bool(mutasi_sumber["jumlah_trx"]),
+        "jumlah_transaksi": mutasi_sumber["jumlah_trx"],
+    }

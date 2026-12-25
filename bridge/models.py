@@ -700,5 +700,88 @@ class AuditLog(models.Model):
         verbose_name = "Audit log"
         verbose_name_plural = "Audit log"
 
+
+class RekonPeriode(models.Model):
+    """Wadah rekonsiliasi bulanan/tahunan per sumber dana.
+
+    Data saldo, mutasi, dan realisasi dihitung otomatis dari ``Transaksi``
+    (lewat ``get_rekon_data``); kolom ``penyesuaian`` menyimpan override manual
+    per dokumen tanpa mengubah data transaksi asli. Struktur JSON ``penyesuaian``
+    didokumentasikan di ``services.get_rekon_data``.
+    """
+
+    TIPE_BULANAN = "BULANAN"
+    TIPE_TAHUNAN = "TAHUNAN"
+    TIPE_CHOICES = [
+        (TIPE_BULANAN, "Bulanan"),
+        (TIPE_TAHUNAN, "Tahunan (Akhir Tahun)"),
+    ]
+
+    STATUS_DRAFT = "DRAFT"
+    STATUS_SELESAI = "SELESAI"
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_SELESAI, "Selesai"),
+    ]
+
+    tahun = models.PositiveIntegerField(db_index=True)
+    bulan = models.PositiveIntegerField(null=True, blank=True, help_text="Kosong untuk rekonsiliasi tahunan.")
+    tipe = models.CharField(max_length=10, choices=TIPE_CHOICES, default=TIPE_BULANAN, db_index=True)
+    sumber_dana = models.ForeignKey(
+        SumberDana,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="rekon_periode",
+        help_text="Sumber dana utama yang direkonsiliasi (mis. BOS Reguler).",
+    )
+
+    # Personel: nama petugas diisi manual; KS & Bendahara diambil dari database
+    # (PenjabTahun; FK User terisi otomatis bila akun dengan nama sama tersedia).
+    petugas_rekon = models.CharField(max_length=255)
+    petugas_rekon_2 = models.CharField(max_length=150, blank=True)
+    kepala_sekolah = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="rekon_ks"
+    )
+    bendahara = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="rekon_bendahara"
+    )
+
+    tanggal_rekon = models.DateField(null=True, blank=True, help_text="Tanggal dokumen; kosong = akhir bulan/tahun.")
+    penyesuaian = models.JSONField(default=dict, blank=True, help_text="Override manual per dokumen (JSON).")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_DRAFT, db_index=True)
+    catatan = models.TextField(blank=True)
+
+    tanggal_selesai = models.DateTimeField(null=True, blank=True)
+    dibuat_pada = models.DateTimeField(auto_now_add=True)
+    dibuat_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="rekon_creator"
+    )
+
+    class Meta:
+        ordering = ["-tahun", "-bulan", "-dibuat_pada", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tahun", "tipe", "bulan", "sumber_dana"],
+                name="uniq_rekon_periode_tahun_tipe_bulan_sumber",
+                nulls_distinct=False,
+            )
+        ]
+        verbose_name = "Periode Rekonsiliasi"
+        verbose_name_plural = "Periode Rekonsiliasi"
+
+    def save(self, *args, **kwargs):
+        if self.tipe == self.TIPE_TAHUNAN:
+            self.bulan = None
+        super().save(*args, **kwargs)
+
+    @property
+    def label_periode(self) -> str:
+        if self.tipe == self.TIPE_TAHUNAN or not self.bulan:
+            return f"Tahun {self.tahun}"
+        nama_bulan = dict(BULAN_CHOICES).get(self.bulan, str(self.bulan))
+        return f"{nama_bulan} {self.tahun}"
+
     def __str__(self) -> str:
-        return f"[{self.waktu:%Y-%m-%d %H:%M}] {self.aksi} {self.objek} {self.objek_id}"
+        label = f"{self.tahun}" if self.tipe == "TAHUNAN" else f"{self.tahun}-{self.bulan or 0:02d}"
+        return f"Rekon {label} ({self.get_tipe_display()})"

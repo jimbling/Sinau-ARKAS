@@ -1,0 +1,233 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  {% if rekon %}
+    <a class="btn" href="{% url 'bridge:rekon_detail' rekon.pk %}"><span class="rekon-lbl-full">&larr; Kembali ke Pratinjau</span><span class="rekon-lbl-short">&larr; Pratinjau</span></a>
+  {% else %}
+    <a class="btn" href="{% url 'bridge:rekon_list' %}"><span class="rekon-lbl-full">&larr; Daftar Rekonsiliasi</span><span class="rekon-lbl-short">&larr; Daftar</span></a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="dok_kembali" value="{{ request.GET.dok|default:'rekap' }}">
+  <div class="form-shell">
+    <div class="card form-main">
+      <div class="card-head">
+        <div>
+          <div class="title">{% if rekon %}Ubah Rekonsiliasi {{ rekon.label_periode }}{% else %}Buat Rekonsiliasi Baru{% endif %}</div>
+          <div class="sub">Data saldo, mutasi, dan realisasi dihitung otomatis dari transaksi; penyesuaian manual hanya menimpa angka/tulisan pada dokumen.</div>
+        </div>
+        {% if rekon %}<span class="badge {% if rekon.status == 'SELESAI' %}badge-ok{% else %}badge-warn{% endif %}">{{ rekon.get_status_display }}</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+
+        <div class="form-section">
+          <div class="section-title">Identitas Periode</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="{{ form.tahun.id_for_label }}">{{ form.tahun.label }}</label>
+              {{ form.tahun }}
+              {{ form.tahun.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.tipe.id_for_label }}">{{ form.tipe.label }}</label>
+              {{ form.tipe }}
+              {% if form.tipe.help_text %}<span class="helptext">{{ form.tipe.help_text }}</span>{% endif %}
+              {{ form.tipe.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.bulan.id_for_label }}">{{ form.bulan.label }}</label>
+              {{ form.bulan }}
+              {% if form.bulan.help_text %}<span class="helptext">{{ form.bulan.help_text }}</span>{% endif %}
+              {{ form.bulan.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.sumber_dana.id_for_label }}">{{ form.sumber_dana.label }}</label>
+              {{ form.sumber_dana }}
+              {% if form.sumber_dana.help_text %}<span class="helptext">{{ form.sumber_dana.help_text }}</span>{% endif %}
+              {{ form.sumber_dana.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.petugas_rekon.id_for_label }}">{{ form.petugas_rekon.label }}</label>
+              {{ form.petugas_rekon }}
+              <span class="helptext">Nama petugas yang melakukan rekonsiliasi (bawaan: akun yang login).</span>
+              {{ form.petugas_rekon.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.petugas_rekon_2.id_for_label }}">{{ form.petugas_rekon_2.label }}</label>
+              {{ form.petugas_rekon_2 }}
+              <span class="helptext">Opsional; tampil sebagai Petugas 2 pada BA Rekonsiliasi.</span>
+              {{ form.petugas_rekon_2.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.tanggal_rekon.id_for_label }}">{{ form.tanggal_rekon.label }}</label>
+              {{ form.tanggal_rekon }}
+              {% if form.tanggal_rekon.help_text %}<span class="helptext">{{ form.tanggal_rekon.help_text }}</span>{% endif %}
+              {{ form.tanggal_rekon.errors }}
+            </div>
+            <div class="field">
+              <label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>
+              {{ form.status }}
+              <span class="helptext">Status Selesai menandai periode sudah direkonsiliasi.</span>
+              {{ form.status.errors }}
+            </div>
+            <div class="field full">
+              <label for="{{ form.catatan.id_for_label }}">{{ form.catatan.label }}</label>
+              {{ form.catatan }}
+              <span class="helptext">Catatan internal (tidak dicetak); untuk catatan kolom CATATAN pada BA gunakan kolom di bagian penyesuaian.</span>
+              {{ form.catatan.errors }}
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="section-title">Penyesuaian Manual / Override (Opsional)</div>
+          <div class="note note-info mb-16">
+            Kosongkan kolom bila memakai hasil otomatis dari transaksi. Isi hanya bila ada kondisi lapangan yang
+            <em>terpaksa</em> disesuaikan pada dokumen. Data <code>Transaksi</code> asli tidak diubah dan penyesuaian
+            tersimpan di JSON <code>RekonPeriode.penyesuaian</code>.
+            {% if rekon %}Nilai otomatis saat ini terlihat di panel kanan.{% endif %}
+          </div>
+
+          <details class="form-optional" open>
+            <summary>Pejabat, tempat, &amp; nama penandatangan</summary>
+            <div class="rekon-override-grid" style="margin-top:12px">
+              {% for nama in grup.pejabat %}
+              <div class="field">
+                {% with f=form|field:nama %}
+                <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+                {{ f }}
+                {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+                {{ f.errors }}
+                {% endwith %}
+              </div>
+              {% endfor %}
+            </div>
+          </details>
+
+          <details class="form-optional" style="margin-top:12px">
+            <summary>Form Rekapitulasi BOS (saldo &amp; penerimaan)</summary>
+            <div class="rekon-override-grid" style="margin-top:12px">
+              {% for nama in grup.rekap %}
+              <div class="field">
+                {% with f=form|field:nama %}
+                <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+                {{ f }}
+                {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+                {{ f.errors }}
+                {% endwith %}
+              </div>
+              {% endfor %}
+            </div>
+            <details class="form-optional" style="margin-top:4px">
+              <summary>Rincian belanja per kategori (Reguler &amp; Kinerja)</summary>
+              <div class="rekon-override-grid" style="margin-top:12px">
+                {% for nama in grup.rekap_kat %}
+                <div class="field">
+                  {% with f=form|field:nama %}
+                  <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+                  {{ f }}
+                  {{ f.errors }}
+                  {% endwith %}
+                </div>
+                {% endfor %}
+              </div>
+            </details>
+          </details>
+
+          <details class="form-optional" style="margin-top:12px">
+            <summary>BA Rekonsiliasi (mutasi &amp; saldo)</summary>
+            <div class="rekon-override-grid" style="margin-top:12px">
+              {% for nama in grup.ba %}
+              <div class="field">
+                {% with f=form|field:nama %}
+                <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+                {{ f }}
+                {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+                {{ f.errors }}
+                {% endwith %}
+              </div>
+              {% endfor %}
+            </div>
+          </details>
+
+          <details class="form-optional" style="margin-top:12px">
+            <summary>BAP Pemeriksaan Kas (fisik kas, tanggal, penjelasan selisih)</summary>
+            <div class="rekon-override-grid" style="margin-top:12px">
+              {% for nama in grup.bap %}
+              <div class="field">
+                {% with f=form|field:nama %}
+                <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+                {{ f }}
+                {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+                {{ f.errors }}
+                {% endwith %}
+              </div>
+              {% endfor %}
+            </div>
+          </details>
+        </div>
+
+        <div class="rekon-form-actions">
+          <button class="btn btn-primary" type="submit">Simpan &amp; Buka Pratinjau</button>
+          {% if rekon %}
+            <a class="btn" href="{% url 'bridge:rekon_detail' rekon.pk %}">Batal</a>
+          {% else %}
+            <a class="btn" href="{% url 'bridge:rekon_list' %}">Batal</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <aside class="card form-side rekon-form-side">
+      <div class="card-head">
+        <div><div class="title">Data Otomatis Saat Ini</div><div class="sub">Hasil hitung dari transaksi</div></div>
+      </div>
+      <div class="card-body">
+        {% if data %}
+          <dl class="side-kv">
+            <dt>Saldo awal (BA)</dt><dd>Rp {{ data.ba.saldo_awal_total|rupiah }}</dd>
+            <dt>Penambahan</dt><dd>Rp {{ data.ba.penambahan_total|rupiah }}</dd>
+            <dt>Pengurangan</dt><dd>Rp {{ data.ba.pengurangan_total|rupiah }}</dd>
+            <dt>Saldo akhir (BA)</dt><dd>Rp {{ data.ba.saldo_akhir_total|rupiah }}</dd>
+            <dt>Rekap — saldo akhir</dt><dd>Rp {{ data.rekap.saldo_akhir|rupiah }}</dd>
+            <dt>Realisasi belanja</dt><dd>Rp {{ data.rekap.total_realisasi|rupiah }}</dd>
+            <dt>BAP — kas fisik</dt><dd>Rp {{ data.bap.total_fisik|rupiah }}</dd>
+            <dt>BAP — selisih</dt><dd>Rp {{ data.bap.selisih|rupiah }}</dd>
+            <dt>Tanggal dokumen</dt><dd>{{ data.tanggal|tanggal_panjang }}</dd>
+            <dt>Jumlah transaksi</dt><dd>{{ data.jumlah_transaksi }}</dd>
+          </dl>
+          <div class="note small mb-12">
+            Angka di atas adalah nilai dokumen saat ini, termasuk penyesuaian manual yang sudah tersimpan. Perubahan
+            pada form berlaku setelah tombol <strong>Simpan</strong> ditekan.
+          </div>
+          <div class="btn-group" style="width:100%">
+            <a class="btn btn-sm" style="flex:1" href="{% url 'bridge:rekon_detail' rekon.pk %}?dok=rekap">Rekap</a>
+            <a class="btn btn-sm" style="flex:1" href="{% url 'bridge:rekon_detail' rekon.pk %}?dok=ba">BA</a>
+            <a class="btn btn-sm" style="flex:1" href="{% url 'bridge:rekon_detail' rekon.pk %}?dok=bap">BAP</a>
+          </div>
+        {% else %}
+          <div class="note small">
+            Pilih tahun, jenis periode, bulan (untuk bulanan), dan sumber dana. Setelah disimpan, aplikasi akan
+            menampilkan pratinjau PDF ketiga dokumen. Penyesuaian manual dapat diisi sekarang atau menyusul dari
+            halaman pratinjau.
+          </div>
+          <dl class="side-kv mt-12">
+            <dt>Form Rekap</dt><dd>4 dok. / bulan</dd>
+            <dt>BA Rekon</dt><dd>1 halaman</dd>
+            <dt>BAP</dt><dd>2 halaman</dd>
+            <dt>Ukuran</dt><dd>F4 216&times;330 mm</dd>
+          </dl>
+        {% endif %}
+        <div class="note small mt-12">
+          <strong>KS &amp; Bendahara</strong> diambil dari data Penjab ARKAS tahun terpilih. Bila nama/NIP perlu
+          berbeda, isi bagian Pejabat di penyesuaian manual.
+        </div>
+      </div>
+    </aside>
+  </div>
+</form>
+{% endblock %}

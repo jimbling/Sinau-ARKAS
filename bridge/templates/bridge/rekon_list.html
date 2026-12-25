@@ -1,0 +1,130 @@
+{% extends "bridge/base.html" %}
+{% load bridge_extras %}
+{% block title %}Rekonsiliasi{% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}<a class="btn btn-primary" href="{% url 'bridge:rekon_baru' %}">+ Buat Rekonsiliasi</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="grid cols-4">
+  <div class="stat stat-card">
+    <div class="stat-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Total Periode</div>
+      <div class="value">{{ total }}</div>
+      <div class="hint">rekonsiliasi tersimpan</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-history"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Draft</div>
+      <div class="value">{{ jumlah_draft }}</div>
+      <div class="hint">belum ditandai selesai</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Selesai</div>
+      <div class="value">{{ jumlah_selesai }}</div>
+      <div class="hint">sudah direkonsiliasi</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-calendar"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Akhir Tahun</div>
+      <div class="value">{{ jumlah_tahunan }}</div>
+      <div class="hint">dokumen tahunan</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Daftar Periode Rekonsiliasi</div>
+      <div class="sub">Dokumen dihitung otomatis dari data BKU/transaksi; penyesuaian manual dapat dilakukan di form ubah.</div>
+    </div>
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-tahun">Tahun</label>
+        <select name="tahun" id="f-tahun" class="input" onchange="this.form.submit()">
+          <option value="">Semua tahun</option>
+          {% for th in tahun_tersedia %}<option value="{{ th }}" {% if th == tahun %}selected{% endif %}>{{ th }}</option>{% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Periode</th>
+            <th>Tipe</th>
+            <th>Sumber Dana</th>
+            <th>Petugas Rekon</th>
+            <th>Status</th>
+            <th>Dokumen</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in daftar %}
+          <tr>
+            <td>
+              <strong>{{ r.label_periode }}</strong>
+              <div class="sub">Tanggal dokumen: {% if r.tanggal_rekon %}{{ r.tanggal_rekon|tanggal_panjang }}{% else %}akhir periode{% endif %}</div>
+            </td>
+            <td><span class="badge {% if r.tipe == 'TAHUNAN' %}badge-purple{% else %}badge-info{% endif %}">{{ r.get_tipe_display }}</span></td>
+            <td>{{ r.sumber_dana.nama|default:"—" }}</td>
+            <td>
+              {{ r.petugas_rekon|default:"—" }}
+              {% if r.petugas_rekon_2 %}<div class="sub">{{ r.petugas_rekon_2 }}</div>{% endif %}
+            </td>
+            <td>
+              {% if r.status == 'SELESAI' %}<span class="badge badge-ok">Selesai</span>
+              {% else %}<span class="badge badge-warn">Draft</span>{% endif %}
+            </td>
+            <td>
+              <div class="rekon-doc-links">
+                <a class="btn btn-xs" href="{% url 'bridge:rekon_detail' r.pk %}?dok=rekap">Rekap</a>
+                <a class="btn btn-xs" href="{% url 'bridge:rekon_detail' r.pk %}?dok=ba">BA</a>
+                <a class="btn btn-xs" href="{% url 'bridge:rekon_detail' r.pk %}?dok=bap">BAP</a>
+              </div>
+            </td>
+            <td class="nowrap">
+              <div class="btn-group">
+                <a class="btn btn-sm btn-primary" href="{% url 'bridge:rekon_detail' r.pk %}">Pratinjau</a>
+                {% if boleh_ubah %}
+                <a class="btn btn-sm" href="{% url 'bridge:rekon_ubah' r.pk %}">Ubah</a>
+                <form method="post" action="{% url 'bridge:rekon_hapus' r.pk %}" onsubmit="return confirm('Hapus periode rekonsiliasi ini? Tindakan tidak dapat dibatalkan.');" style="margin:0">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-danger" type="submit">Hapus</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="empty">
+              <div class="empty-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"></use></svg></div>
+              <strong>Belum ada periode rekonsiliasi.</strong>
+              <div class="mt-4">{% if boleh_ubah %}Klik <strong>Buat Rekonsiliasi</strong> untuk memilih bulan/tahun dan sumber dana.{% else %}Belum ada data yang dapat ditampilkan.{% endif %}</div>
+              {% if boleh_ubah %}<div class="empty-cta"><a class="btn btn-primary" href="{% url 'bridge:rekon_baru' %}">+ Buat Rekonsiliasi</a></div>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="note">
+  <strong>Alur:</strong> buat periode &rarr; periksa pratinjau PDF (Form Rekapitulasi, BA Rekonsiliasi, BAP Pemeriksaan Kas) &rarr; bila perlu, isi penyesuaian manual di menu Ubah &rarr; unduh/cetak PDF ukuran F4 (216 &times; 330 mm).
+  Dokumen tahunan memakai data Januari&ndash;Desember untuk <strong>Rekonsiliasi Akhir Tahun</strong>.
+</div>
+{% endblock %}

@@ -133,8 +133,8 @@ Catatan umum:
 
 > **Kunci ARKAS:** `ARKAS_DB_KEY` adalah kunci dekripsi statis dari aplikasi ARKAS. Ambil dari `.env` komputer lama melalui media aman (flashdisk/password manager), atau minta ke pengelola sebelumnya. Tanpa kunci ini snapshot ARKAS tidak bisa dibaca. Jangan pernah commit atau membagikannya secara publik.
 
-### 3.5 Browser untuk PDF BEND26
-Pasang Microsoft Edge (sudah bawaan Windows 10/11) atau Chrome. Set `BEND26_BROWSER_CHANNEL=msedge` (atau `chrome`) di `.env`. Tanpa browser pun aplikasi tetap jalan; tombol **Cetak** di pratinjau BEND26 lalu pilih *Simpan sebagai PDF* masih tersedia.
+### 3.5 Browser untuk PDF BEND26 & Rekonsiliasi
+Pasang Microsoft Edge (sudah bawaan Windows 10/11) atau Chrome. Set `BEND26_BROWSER_CHANNEL=msedge` (atau `chrome`) di `.env`. Browser ini dipakai untuk membuat PDF otomatis BEND26 dan dokumen rekonsiliasi (Form Rekapitulasi, BA Rekonsiliasi, BAP Pemeriksaan Kas; ukuran F4 216×330 mm). Tanpa browser pun aplikasi tetap jalan; pratinjau BEND26 menyediakan tombol **Cetak** (*Simpan sebagai PDF*), dan dokumen rekonsiliasi dapat dibuka dengan akhiran `?format=html` pada URL PDF-nya lalu dicetak dari browser.
 
 ---
 
@@ -315,6 +315,7 @@ Remove-Item Env:PGPASSWORD
 - [ ] Sinkronisasi ARKAS berhasil dan Dashboard menampilkan data
 - [ ] Menu **Penatausahaan** (`/bku/`) menampilkan 2027+ dan arsip 2024–2026
 - [ ] Pratinjau/Cetak BEND26 berfungsi (PDF otomatis atau simpan sebagai PDF)
+- [ ] Menu **Anggaran → Rekonsiliasi** (`/rekon/`) dapat membuat periode, menampilkan pratinjau PDF F4, dan mengunduh dokumen (bulanan & akhir tahun)
 
 ---
 
@@ -330,7 +331,7 @@ Remove-Item Env:PGPASSWORD
 | Snapshot ARKAS gagal didekripsi | `ARKAS_DB_KEY` salah/kosong atau tidak cocok dengan file database yang disalin. Pastikan kunci sama dengan komputer sumber; bila menyalin dari komputer lain, tutup ARKAS dulu sebelum menyalin. |
 | Data tidak bertambah setelah sync | Tanpa ARKAS terinstal (data statis), `arkas.db` tidak berubah sendiri. Salin ulang `arkas.db` terbaru dari komputer sumber, timpa file lama, lalu lakukan **Sinkronisasi ARKAS** lagi. |
 | `sqlite3.dll (SQLCipher) tidak ditemukan` | Pastikan `vendor\sqlite3.dll` ada (ada di repo); atau isi `ARKAS_SQLITE_DLL` dengan path DLL SQLCipher dari instalasi ARKAS. |
-| `Gagal membuat PDF otomatis (Edge/Chrome ...)` | Pasang Edge/Chrome, set `BEND26_BROWSER_CHANNEL=msedge`, atau pakai tombol **Cetak** → *Simpan sebagai PDF*. |
+| `Gagal membuat PDF otomatis (Edge/Chrome ...)` | Pasang Edge/Chrome, set `BEND26_BROWSER_CHANNEL=msedge`, atau pakai tombol **Cetak** → *Simpan sebagai PDF* (BEND26) / buka URL PDF rekonsiliasi dengan `?format=html` lalu cetak dari browser. |
 | `Address already in use` saat `jalankan.bat` | Port 8000 dipakai proses lain. Tutup instance lama atau jalankan `waitress-serve.exe --listen=127.0.0.1:8001 config.wsgi:application`. |
 | Halaman error setelah `git pull` | Jalankan `jalankan.bat` (otomatis `migrate` + `collectstatic`) atau `.venv\Scripts\python.exe manage.py migrate`. |
 | Tidak bisa login / lupa sandi | Minta Admin lain membuka **Kelola Akun → Reset Sandi**, atau jalankan `.venv\Scripts\python.exe manage.py buat_pengguna --username admin --ubah --peran admin` (isi sandi baru). |
