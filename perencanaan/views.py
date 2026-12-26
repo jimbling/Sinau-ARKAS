@@ -1131,7 +1131,16 @@ def konfigurasi_ai(request):
             )
             if aksi == "uji":
                 berhasil, pesan = ai_service.uji_koneksi()
-                (messages.success if berhasil else messages.error)(request, pesan)
+                if berhasil and not obj.aktif:
+                    messages.warning(request, pesan)
+                else:
+                    (messages.success if berhasil else messages.error)(request, pesan)
+            elif obj.api_key and not obj.aktif:
+                messages.warning(
+                    request,
+                    "Konfigurasi AI disimpan dan API key tersimpan (ditampilkan tersamar), tetapi AI masih nonaktif. "
+                    "Centang \"Aktifkan pengayaan narasi dengan AI\" lalu simpan agar dapat digunakan saat generate.",
+                )
             else:
                 messages.success(request, "Konfigurasi AI disimpan. API key tidak pernah ditampilkan penuh.")
             return redirect("perencanaan:konfigurasi_ai")

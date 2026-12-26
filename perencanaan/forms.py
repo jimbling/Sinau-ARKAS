@@ -508,10 +508,20 @@ class KonfigurasiAIForm(forms.ModelForm):
 
     def clean_api_key(self):
         baru = (self.cleaned_data.get("api_key") or "").strip()
-        if not baru:
+        if baru:
+            return baru
+        lama = (self.instance.api_key or "") if self.instance and self.instance.pk else ""
+        if not lama:
             lama = KonfigurasiAI.objects.filter(pk=1).values_list("api_key", flat=True).first() or ""
-            return lama
-        return baru
+        return lama
+
+    def save(self, commit=True):
+        # api_key adalah field tambahan di luar Meta.fields, jadi harus ditulis manual.
+        instance = super().save(commit=False)
+        instance.api_key = (self.cleaned_data.get("api_key") or "").strip()
+        if commit:
+            instance.save()
+        return instance
 
     def clean_base_url(self):
         url = (self.cleaned_data.get("base_url") or "").strip().rstrip("/")

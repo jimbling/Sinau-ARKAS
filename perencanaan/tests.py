@@ -515,6 +515,17 @@ class AiOpsionalTests(TestCase):
         ok, pesan_uji = ai_service.uji_koneksi()
         self.assertFalse(ok)
 
+    def test_uji_koneksi_tetap_bisa_dengan_key_saat_ai_nonaktif(self):
+        KonfigurasiAI.objects.update_or_create(
+            pk=1,
+            defaults={"aktif": False, "api_key": "sk-uji-nonaktif-123456", "base_url": "https://contoh.test/v1", "model": "model-uji"},
+        )
+        with patch("perencanaan.services.ai._panggil_chat", return_value="OK"):
+            ok, pesan = ai_service.uji_koneksi()
+        self.assertTrue(ok)
+        self.assertIn("Koneksi AI berhasil", pesan)
+        self.assertIn("masih nonaktif", pesan)
+
     def test_api_key_ditampilkan_tersamar(self):
         KonfigurasiAI.objects.update_or_create(
             pk=1,
@@ -609,6 +620,64 @@ class ViewsRbacTests(PerencanaanTestBase):
         self.assertIsNotNone(ev)
         self.assertEqual(ev.skor, 95)
         self.assertEqual(ev.oleh, self.admin)
+
+    def test_konfigurasi_ai_menyimpan_api_key_dan_uji_koneksi(self):
+        self.client.force_login(self.admin)
+        url = reverse("perencanaan:konfigurasi_ai")
+        rahasia = "sk-uji-tersimpan-1234567890"
+        resp = self.client.post(
+            url,
+            {
+                "aktif": "on",
+                "base_url": "https://tokenharbor.ai/v1",
+                "model": "deepseek-v4.1-flash:free",
+                "api_key": rahasia,
+                "catatan": "uji simpan",
+                "aksi": "simpan",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        konf = KonfigurasiAI.ambil()
+        self.assertEqual(konf.api_key, rahasia)
+        self.assertTrue(konf.aktif)
+        self.assertContains(resp, "Database lokal")
+        self.assertNotContains(resp, rahasia)
+        self.assertContains(resp, rahasia[:4] + "•" * 8 + rahasia[-4:])
+
+        # Menyimpan ulang dengan API key kosong tidak menghapus key yang sudah tersimpan.
+        resp = self.client.post(
+            url,
+            {
+                "aktif": "on",
+                "base_url": "https://tokenharbor.ai/v1",
+                "model": "deepseek-v4.1-flash:free",
+                "api_key": "",
+                "catatan": "tanpa ganti key",
+                "aksi": "simpan",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        konf.refresh_from_db()
+        self.assertEqual(konf.api_key, rahasia)
+
+        # Simpan & Uji Koneksi memakai key tersimpan.
+        with patch("perencanaan.services.ai._panggil_chat", return_value="OK") as panggil:
+            resp = self.client.post(
+                url,
+                {
+                    "aktif": "on",
+                    "base_url": "https://tokenharbor.ai/v1",
+                    "model": "deepseek-v4.1-flash:free",
+                    "api_key": "",
+                    "catatan": "uji koneksi",
+                    "aksi": "uji",
+                },
+                follow=True,
+            )
+        self.assertEqual(panggil.call_count, 1)
+        self.assertContains(resp, "Koneksi AI berhasil")
 
     def test_sidebar_perencanaan_satu_menu_dan_navigasi_lewat_tab_halaman(self):
         self.client.force_login(self.admin)

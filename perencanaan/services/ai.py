@@ -161,16 +161,22 @@ def perkaya_narasi(konteks: dict, prioritas: list[dict], satuan: dict) -> tuple[
     return bersih, "Narasi diperkaya dengan AI."
 
 
-def uji_koneksi() -> tuple[bool, str]:
+def uji_koneksi(tampilkan_catatan_nonaktif: bool = True) -> tuple[bool, str]:
     konf = ambil_konfigurasi_efektif()
-    if not konf["aktif"]:
-        return False, "AI belum aktif atau API key belum diisi."
+    if not konf["api_key"]:
+        return False, "API key belum diisi. Isi API key, simpan, lalu uji kembali."
     try:
         balasan = _panggil_chat(
             [{"role": "user", "content": "Balas satu kata: OK"}],
             timeout=20,
         )
-        return True, f"Koneksi AI berhasil. Balasan model: {balasan.strip()[:60]}"
+        pesan = f"Koneksi AI berhasil. Balasan model: {balasan.strip()[:60]}"
+        if not konf["aktif"] and tampilkan_catatan_nonaktif:
+            pesan += (
+                " Catatan: AI masih nonaktif — centang opsi \"Aktifkan pengayaan narasi dengan AI\" "
+                "lalu simpan agar dipakai saat generate."
+            )
+        return True, pesan
     except Exception as exc:  # noqa: BLE001
         log.warning("Uji koneksi AI gagal: %s", exc)
         return False, f"Koneksi AI gagal: {exc}"

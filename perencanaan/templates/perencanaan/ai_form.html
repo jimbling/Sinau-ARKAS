@@ -20,16 +20,20 @@
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
         {% for f in form %}
+        {% if f.field.widget.input_type == 'checkbox' %}
         <div class="field">
-          <label for="{{ f.id_for_label }}">{{ f.label }}</label>
-          {% if f.field.widget.input_type == 'checkbox' %}
-            <label class="checkbox-row">{{ f }} <span>{{ f.help_text }}</span></label>
-          {% else %}
-            {{ f }}
-            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
-          {% endif %}
+          <label class="checkbox-row" for="{{ f.id_for_label }}">{{ f }} <span>{{ f.label }}</span></label>
+          {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
           {{ f.errors }}
         </div>
+        {% else %}
+        <div class="field">
+          <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+          {{ f }}
+          {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {{ f.errors }}
+        </div>
+        {% endif %}
         {% endfor %}
         <div class="pbd-flex pbd-mt">
           <button class="btn btn-primary" type="submit" name="aksi" value="simpan" {% if not boleh_ubah %}disabled{% endif %}>Simpan Konfigurasi</button>
@@ -53,6 +57,12 @@
         <dt>API Key</dt><dd class="pbd-mono">{{ status.api_key_masked|default:"belum diisi" }}</dd>
         <dt>Sumber API Key</dt><dd>{% if status.sumber_key == "database" %}Database lokal (form ini){% elif status.sumber_key == "env" %}Variabel lingkungan PBD_AI_API_KEY{% else %}Belum ada{% endif %}</dd>
       </dl>
+      {% if status.api_key_masked and not status.aktif %}
+      <div class="note mb-16" style="border-color: var(--warn-border, #f0c36d); background: var(--warn-bg, #fff8e6);">
+        API key sudah tersimpan, tetapi AI belum diaktifkan. Centang <strong>Aktifkan pengayaan narasi dengan AI</strong>
+        lalu klik <strong>Simpan Konfigurasi</strong>.
+      </div>
+      {% endif %}
       <div class="pbd-muted-box pbd-mt">
         <strong>Kapan AI dipakai?</strong> Hanya bila opsi "Perkaya narasi dengan AI" dicentang pada form generate dan AI berstatus aktif.
         Data yang dikirim ke provider hanya ringkasan indikator/prioritas dan narasi dasar (tanpa identitas pribadi murid).
