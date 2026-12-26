@@ -610,6 +610,20 @@ class ViewsRbacTests(PerencanaanTestBase):
         self.assertEqual(ev.skor, 95)
         self.assertEqual(ev.oleh, self.admin)
 
+    def test_sidebar_perencanaan_satu_menu_dan_navigasi_lewat_tab_halaman(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("perencanaan:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+        sidebar = html.split('id="sidebar"', 1)[1].split("</aside>", 1)[0]
+        self.assertIn("Dashboard PBD", sidebar)
+        self.assertIn(reverse("perencanaan:dashboard"), sidebar)
+        for name in ("satuan_list", "rapor_list", "dokumen_list", "acuan_list", "konfigurasi_ai"):
+            self.assertNotIn(reverse(f"perencanaan:{name}"), sidebar)
+        self.assertIn("pbd-subnav", html)
+        self.assertIn('aria-current="page"', html)
+        self.assertIn(reverse("perencanaan:satuan_list"), html)
+
     def test_upload_acuan_dan_konfigurasi_ai(self):
         if not RKJM_2026.is_file():
             self.skipTest("Berkas acuan RKJM tidak tersedia.")
