@@ -1,0 +1,111 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Generate Dokumen{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:dokumen_list' %}">Dokumen Tersimpan</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Generate RKT/RKAS atau RKJM</div>
+        <div class="sub">Engine deterministik menyusun program, anggaran, target, dan narasi. AI (jika aktif) hanya memperkaya narasi.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% if not boleh_ubah %}
+        <div class="note mb-16">Hanya Admin/Bendahara yang dapat menghasilkan dokumen.</div>
+      {% endif %}
+      <form method="post" novalidate id="form-generate">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
+        {% for f in form %}
+        <div class="field">
+          <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+          {% if f.field.widget.input_type == 'checkbox' %}
+            <label class="checkbox-row">{{ f }} <span>{{ f.help_text }}</span></label>
+          {% else %}
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {% endif %}
+          {{ f.errors }}
+        </div>
+        {% endfor %}
+        <div class="pbd-flex pbd-mt">
+          <button class="btn btn-primary" type="submit" {% if not boleh_ubah %}disabled{% endif %}>Generate Dokumen</button>
+          <a class="btn" href="{% url 'perencanaan:dokumen_list' %}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Yang Dihasilkan &amp; Status AI</div></div>
+    <div class="card-body">
+      <div class="note mb-16">
+        {% if ai_status.aktif %}
+          AI <strong>aktif</strong> ({{ ai_status.model }}). Centang "Perkaya narasi dengan AI" bila ingin narasi dianalisis ulang oleh AI.
+        {% else %}
+          AI <strong>nonaktif</strong> — dokumen tetap dihasilkan lengkap secara deterministik/offline.
+          API key tidak wajib diisi. <a href="{% url 'perencanaan:konfigurasi_ai' %}">Atur bila diperlukan</a>.
+        {% endif %}
+      </div>
+      <ol class="pbd-checklist">
+        <li><strong>ItemProgram</strong> — kegiatan benahi &amp; kegiatan ARKAS per indikator prioritas dan akar masalah, lengkap dengan jadwal bulan (RKT) atau tahun target (RKJM).</li>
+        <li><strong>ItemAnggaran</strong> — baris RKAS dengan uraian, volume, satuan, harga satuan, bulan, dan <strong>penanda sumber pembiayaan</strong>: BOS / Non-BOS / Belum ditentukan (dapat disesuaikan manual).</li>
+        <li><strong>Berkas .docx</strong> — cover, pengesahan, kata pengantar, daftar isi, BAB I–V/VI, tabel program landscape, tabel RKAS, lampiran penanda sumber dana.</li>
+        <li><strong>Berkas .xlsx</strong> — Ringkasan, Indikator Rapor, Prioritas PBD, Rekomendasi Lengkap, RKT/Program RKJM, RKAS, Penyesuaian Sumber Dana, Target Tahunan.</li>
+        <li><strong>Evaluasi otomatis</strong> — skor kelayakan 0–100, temuan, rekomendasi tindak lanjut, dan cek pagu BOS.</li>
+      </ol>
+      <div class="pbd-muted-box pbd-mt">
+        Hasil generate disimpan permanen. Setiap perubahan manual (edit program/anggaran atau penanda sumber dana) dapat
+        ditulis ulang menjadi <strong>versi berkas baru</strong>; versi lama tetap tersedia untuk diunduh.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var peta = {{ rapor_map_json|safe }};
+  var selSatuan = document.getElementById("id_satuan");
+  var selRapor = document.getElementById("id_rapor");
+  if (!selSatuan || !selRapor) return;
+  function saring() {
+    var sid = String(selSatuan.value || "");
+    var opsi = selRapor.querySelectorAll("option");
+    var terpilihSah = false;
+    opsi.forEach(function (opt) {
+      if (!opt.value) { opt.hidden = false; return; }
+      var cocok = !sid || String(peta[opt.value] || "") === sid;
+      opt.hidden = !cocok;
+      opt.disabled = !cocok;
+      if (opt.selected && cocok) terpilihSah = true;
+    });
+    if (sid && selRapor.value && !terpilihSah) {
+      selRapor.value = "";
+    }
+  }
+  selSatuan.addEventListener("change", saring);
+  saring();
+  var selJenis = document.getElementById("id_jenis");
+  var inputAkhir = document.getElementById("id_tahun_akhir");
+  function aturAkhir() {
+    if (!selJenis || !inputAkhir) return;
+    var rkjm = selJenis.value === "RKJM";
+    inputAkhir.disabled = !rkjm;
+    if (!rkjm) {
+      var awal = document.getElementById("id_tahun_awal");
+      inputAkhir.value = awal ? awal.value : "";
+    }
+  }
+  if (selJenis) {
+    selJenis.addEventListener("change", aturAkhir);
+    var inputAwal = document.getElementById("id_tahun_awal");
+    if (inputAwal) inputAwal.addEventListener("input", function () { if (selJenis.value !== "RKJM") aturAkhir(); });
+    aturAkhir();
+  }
+})();
+</script>
+{% endblock %}

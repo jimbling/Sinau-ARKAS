@@ -1,0 +1,53 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Kembali ke Dokumen</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">{{ judul }}</div>
+      <div class="sub">{{ dok.judul }} · {{ dok.satuan.nama }} · {{ dok.label_tahun }}</div>
+    </div>
+    {% if obj %}
+    <div class="pbd-flex">
+      <span class="badge {{ obj.sumber_pembiayaan|badge_sumber }} badge-lg">{{ obj.get_sumber_pembiayaan_display }}</span>
+      <span class="pbd-small">Total: <strong>{{ obj.total|rupiah }}</strong></span>
+    </div>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    <div class="note mb-16">
+      <strong>Penanda sumber pembiayaan.</strong> Kegiatan prioritas tidak harus memakai dana BOS. Pilih
+      <em>Dana BOS/BOSP</em>, <em>Non-BOS</em> (komite/PBPSD/swadaya/kemitraan/lainnya), atau <em>Belum ditentukan</em>
+      bila masih perlu dibahas. Setelah ditetapkan, ubah status penanda menjadi <strong>Disetujui manual</strong>.
+      Total dihitung otomatis dari Jumlah × Harga Satuan.
+    </div>
+    {% if not boleh_ubah %}<div class="note mb-16">Hanya Admin/Bendahara yang dapat mengubah baris anggaran.</div>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-grid">
+        {% for f in form %}
+        <div class="field {% if f.name == 'penjelasan' or f.name == 'catatan_penyesuaian' or f.name == 'kegiatan_arkas' or f.name == 'uraian' or f.name == 'kegiatan_benahi' or f.name == 'indikator_nama' %}full{% endif %}">
+          <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+          {% if f.field.widget.input_type == 'checkbox' %}
+            <label class="checkbox-row">{{ f }} <span>{{ f.help_text }}</span></label>
+          {% else %}
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {% endif %}
+          {{ f.errors }}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="pbd-flex pbd-mt">
+        <button class="btn btn-primary" type="submit" {% if not boleh_ubah %}disabled{% endif %}>Simpan Baris Anggaran</button>
+        <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Batal</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

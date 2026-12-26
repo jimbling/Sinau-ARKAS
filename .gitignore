@@ -6,6 +6,7 @@ snapshots/
 staticfiles/
 backup/
 media/
+perencanaan_data/
 *.log
 .idea/
 .vscode/

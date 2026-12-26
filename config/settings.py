@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.humanize",
     "bridge.apps.BridgeConfig",
+    "perencanaan.apps.PerencanaanConfig",
 ]
 
 MIDDLEWARE = [

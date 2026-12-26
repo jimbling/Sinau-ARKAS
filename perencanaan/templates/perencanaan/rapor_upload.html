@@ -1,0 +1,38 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Unggah Rapor Pendidikan{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:rapor_list' %}">Kembali</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="card" style="max-width: 780px">
+  <div class="card-head">
+    <div>
+      <div class="title">Unggah Rapor Pendidikan (.xlsx)</div>
+      <div class="sub">Berkas diparse otomatis: indikator utama/sub, rekomendasi prioritas (identifikasi, refleksi, benahi), dan padanan kegiatan ARKAS.</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="note mb-16">
+      Rapor Pendidikan tahun <strong>2026</strong> digunakan untuk menyusun PBD tahun anggaran <strong>2027</strong>.
+      Isi tahun rapor dan tahun perencanaan nanti pada form generate. Berkas yang diunggah diarsipkan permanen.
+      {% if not boleh_ubah %}<br><strong>Hanya Admin/Bendahara yang dapat mengunggah rapor.</strong>{% endif %}
+    </div>
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
+      {% for f in form %}
+      <div class="field">
+        <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+        {{ f }}
+        {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+        {{ f.errors }}
+      </div>
+      {% endfor %}
+      <div class="pbd-flex pbd-mt">
+        <button class="btn btn-primary" type="submit" {% if not boleh_ubah %}disabled{% endif %}>Unggah &amp; Parse Rapor</button>
+        <a class="btn" href="{% url 'perencanaan:rapor_list' %}">Batal</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

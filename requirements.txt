@@ -6,3 +6,5 @@ waitress>=3.0
 playwright>=1.45
 pystray>=0.19
 Pillow>=10
+openpyxl>=3.1
+python-docx>=1.1

@@ -1,0 +1,79 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}Dokumen Tersimpan{% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}<a class="btn btn-primary" href="{% url 'perencanaan:dokumen_generate' %}">+ Generate Dokumen</a>{% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Dokumen RKT/RKAS &amp; RKJM Tersimpan</div>
+      <div class="sub">Semua dokumen hasil generate tersimpan permanen, berversi, dan dapat diunduh serta dievaluasi kapan saja.</div>
+    </div>
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-jenis">Jenis</label>
+        <select class="input input-sm" name="jenis" id="f-jenis" onchange="this.form.submit()">
+          <option value="">Semua</option>
+          <option value="RKT_RKAS" {% if jenis == "RKT_RKAS" %}selected{% endif %}>RKT &amp; RKAS</option>
+          <option value="RKJM" {% if jenis == "RKJM" %}selected{% endif %}>RKJM</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-satuan">Satuan pendidikan</label>
+        <select class="input input-sm" name="satuan" id="f-satuan" onchange="this.form.submit()">
+          <option value="">Semua satuan</option>
+          {% for s in satuan_list %}<option value="{{ s.pk }}" {% if satuan_id == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nama }}</option>{% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Dokumen</th><th>Jenis</th><th>Periode</th><th>Rapor</th><th>Status</th>
+            <th class="pbd-right">Total Estimasi</th><th class="pbd-right">BOS / Non-BOS / Belum</th>
+            <th>Evaluasi</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in daftar %}
+          <tr>
+            <td>
+              <a href="{% url 'perencanaan:dokumen_detail' d.pk %}"><strong>{{ d.judul }}</strong></a>
+              <div class="sub">versi {{ d.versi }} · {{ d.get_mode_analisis_display }} · {{ d.program.count }} kegiatan / {{ d.anggaran.count }} baris</div>
+            </td>
+            <td><span class="badge {% if d.jenis == 'RKJM' %}badge-purple{% else %}badge-info{% endif %}">{{ d.get_jenis_display }}</span></td>
+            <td class="pbd-nowrap">{{ d.label_tahun }}</td>
+            <td>{{ d.rapor.tahun|default:"-" }}</td>
+            <td><span class="badge badge-muted">{{ d.get_status_display }}</span></td>
+            <td class="pbd-right pbd-nowrap">{{ d.total_estimasi|rupiah }}</td>
+            <td class="pbd-right pbd-small">
+              {{ d.total_bos|rupiah }}<br>
+              {{ d.total_non_bos|rupiah }}<br>
+              <span class="pbd-muted">{{ d.total_belum|rupiah }}</span>
+            </td>
+            <td>
+              {% if d.eval_terakhir %}
+                <span class="badge {{ d.eval_terakhir.status|badge_evaluasi }}">{{ d.eval_terakhir.skor }}/100 {{ d.eval_terakhir.get_status_display }}</span>
+              {% else %}<span class="badge badge-muted">belum</span>{% endif %}
+            </td>
+            <td>
+              <div class="pbd-actions">
+                <a class="btn btn-xs" href="{% url 'perencanaan:dokumen_detail' d.pk %}">Buka</a>
+                {% if boleh_ubah %}<a class="btn btn-xs" href="{% url 'perencanaan:evaluasi_manual' d.pk %}">Evaluasi</a>{% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="9" class="empty">Belum ada dokumen. {% if boleh_ubah %}<a href="{% url 'perencanaan:dokumen_generate' %}">Generate dokumen dari Rapor Pendidikan</a>.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

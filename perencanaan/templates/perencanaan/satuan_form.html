@@ -1,0 +1,70 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% if obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Kembali</a>
+{% endblock %}
+{% block pbd_content %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="note mb-16" style="border-color: var(--danger-border); color: var(--danger);">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">{{ judul }}</div>
+        <div class="sub">Identitas ini menjadi dasar cover, lembar pengesahan, kata pengantar, dan BAB II Profil Sekolah pada dokumen RKT/RKAS/RKJM.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% for judul_bagian, nama_field in form.fieldsets %}
+        <details class="pbd-section" open>
+          <summary>{{ judul_bagian }}</summary>
+          <div class="form-grid">
+            {% for f in form %}
+              {% if f.name in nama_field %}
+              <div class="field {% if f.name == 'alamat' or f.name == 'visi' or f.name == 'indikator_visi' or f.name == 'misi' or f.name == 'tujuan' or f.name == 'catatan_sarpras' or f.name == 'potensi_daerah' or f.name == 'dinas_induk' or f.name == 'nama_kabupaten_dinas' or f.name == 'alamat_dinas' or f.name == 'alamat_kepala' %}full{% endif %}">
+                {% if f.field.widget.input_type == 'checkbox' %}
+                  <label class="checkbox-row" for="{{ f.id_for_label }}">{{ f }} <span>{{ f.label }}</span></label>
+                {% else %}
+                  <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+                  {{ f }}
+                {% endif %}
+                {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+                {{ f.errors }}
+              </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+
+      <details class="pbd-section">
+        <summary>Data Terstruktur (JSON) — peserta didik per kelas/agama, prestasi, data tambahan</summary>
+        <div class="form-grid">
+          {% for f in form %}
+            {% if f.name == 'data_peserta_didik_teks' or f.name == 'data_peserta_didik_agama_teks' or f.name == 'prestasi_teks' or f.name == 'data_tambahan_teks' %}
+            <div class="field full">
+              <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+              {{ f }}
+              {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+              {{ f.errors }}
+            </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </details>
+
+      {% if boleh_ubah %}
+        <div class="pbd-flex pbd-mt">
+          <button class="btn btn-primary" type="submit">Simpan Identitas</button>
+          <a class="btn" href="{% if obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Batal</a>
+        </div>
+      {% else %}
+        <div class="note">Hanya Admin/Bendahara yang dapat mengubah identitas satuan pendidikan.</div>
+      {% endif %}
+    </div>
+  </div>
+</form>
+{% endblock %}

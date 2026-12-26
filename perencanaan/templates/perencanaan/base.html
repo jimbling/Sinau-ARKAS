@@ -1,0 +1,16 @@
+{% extends "bridge/base.html" %}
+{% load static %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'perencanaan/perencanaan.css' %}">
+{% endblock %}
+{% block content %}
+<nav class="pbd-subnav no-print" aria-label="Navigasi modul perencanaan">
+  <a href="{% url 'perencanaan:dashboard' %}" class="{% if menu_aktif == 'dashboard' %}active{% endif %}">Dashboard PBD</a>
+  <a href="{% url 'perencanaan:satuan_list' %}" class="{% if menu_aktif == 'satuan' %}active{% endif %}">Satuan Pendidikan</a>
+  <a href="{% url 'perencanaan:rapor_list' %}" class="{% if menu_aktif == 'rapor' %}active{% endif %}">Rapor Pendidikan</a>
+  <a href="{% url 'perencanaan:dokumen_list' %}" class="{% if menu_aktif == 'dokumen' %}active{% endif %}">Dokumen Tersimpan</a>
+  <a href="{% url 'perencanaan:acuan_list' %}" class="{% if menu_aktif == 'acuan' %}active{% endif %}">Relevansi Dokumen Acuan</a>
+  <a href="{% url 'perencanaan:konfigurasi_ai' %}" class="{% if menu_aktif == 'ai' %}active{% endif %}">Konfigurasi AI</a>
+</nav>
+{% block pbd_content %}{% endblock %}
+{% endblock %}

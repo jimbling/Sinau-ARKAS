@@ -1,0 +1,49 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Relevansi Dokumen Acuan{% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}<a class="btn btn-primary" href="{% url 'perencanaan:acuan_upload' %}">+ Unggah Dokumen Acuan</a>{% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Analisis Relevansi Dokumen Acuan</div>
+      <div class="sub">Unggah RKT/RKAS/RKJM lama (format .docx). Engine mengekstrak periode, indikator, akar masalah, dan kegiatan lalu membandingkannya dengan Rapor Pendidikan terbaru.</div>
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Dokumen</th><th>Jenis</th><th>Periode</th><th class="pbd-right">Program</th><th class="pbd-right">Skor Relevansi</th><th>Putusan</th><th>Dianalisis</th><th>Aksi</th></tr></thead>
+        <tbody>
+          {% for a in daftar %}
+          <tr>
+            <td><a href="{% url 'perencanaan:acuan_detail' a.pk %}"><strong>{{ a.judul|default:a.nama_file }}</strong></a><div class="sub">{{ a.satuan.nama|default:"—" }} · {{ a.nama_file }}</div></td>
+            <td><span class="badge badge-muted">{{ a.get_jenis_display }}</span></td>
+            <td class="pbd-nowrap">{{ a.tahun_awal|default:"-" }}{% if a.tahun_akhir and a.tahun_akhir != a.tahun_awal %}–{{ a.tahun_akhir }}{% endif %}</td>
+            <td class="pbd-right">{{ a.parsed.jumlah_program|default:"-" }}</td>
+            <td class="pbd-right">
+              {% if a.skor is not None %}<span class="badge {% if a.skor >= 75 %}badge-ok{% elif a.skor >= 45 %}badge-warn{% else %}badge-danger{% endif %}">{{ a.skor }}/100</span>{% else %}<span class="badge badge-muted">belum</span>{% endif %}
+            </td>
+            <td class="pbd-small">{{ a.putusan|default:"Belum dianalisis" }}</td>
+            <td class="pbd-nowrap">{{ a.dianalisis_pada|date:"d/m/Y H:i"|default:"-" }}</td>
+            <td>
+              <div class="pbd-actions">
+                <a class="btn btn-xs" href="{% url 'perencanaan:acuan_detail' a.pk %}">Detail</a>
+                {% if boleh_ubah %}
+                <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:acuan_hapus' a.pk %}" onsubmit="return confirm('Hapus dokumen acuan ini?');">
+                  {% csrf_token %}<button class="btn btn-xs btn-danger" type="submit">Hapus</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="empty">Belum ada dokumen acuan. {% if boleh_ubah %}<a href="{% url 'perencanaan:acuan_upload' %}">Unggah RKT/RKAS/RKJM lama</a> untuk dianalisis relevansinya.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

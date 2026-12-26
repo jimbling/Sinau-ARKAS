@@ -1,0 +1,44 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}{{ judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Kembali ke Dokumen</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">{{ judul }}</div>
+      <div class="sub">{{ dok.judul }} · {{ dok.satuan.nama }} · {{ dok.label_tahun }}</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="note mb-16">
+      Kegiatan yang berbiaya perlu ditautkan ke baris RKAS. Penanda sumber pembiayaan (BOS / Non-BOS / Belum ditentukan)
+      dapat diubah manual; setelah perubahan, klik <strong>Buat Ulang Berkas</strong> di halaman dokumen.
+    </div>
+    {% if not boleh_ubah %}<div class="note mb-16">Hanya Admin/Bendahara yang dapat mengubah kegiatan program.</div>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-grid">
+        {% for f in form %}
+        <div class="field {% if f.name == 'penjelasan' or f.name == 'catatan_penanda' or f.name == 'catatan_verifikasi' or f.name == 'kegiatan' or f.name == 'benahi' or f.name == 'indikator_nama' or f.name == 'akar_nama' %}full{% endif %}">
+          <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+          {% if f.field.widget.input_type == 'checkbox' %}
+            <label class="checkbox-row">{{ f }} <span>{{ f.help_text }}</span></label>
+          {% else %}
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {% endif %}
+          {{ f.errors }}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="pbd-flex pbd-mt">
+        <button class="btn btn-primary" type="submit" {% if not boleh_ubah %}disabled{% endif %}>Simpan Kegiatan</button>
+        <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Batal</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

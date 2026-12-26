@@ -1,0 +1,65 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}Evaluasi Manual{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Kembali ke Dokumen</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Evaluasi Manual</div>
+        <div class="sub">{{ dok.judul }} · versi berkas {{ dok.versi }}</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="note mb-16">
+        Hasil evaluasi manual disimpan sebagai riwayat evaluasi baru dan tidak menghapus evaluasi otomatis.
+        Status <em>Disetujui</em> akan mengubah status dokumen menjadi "Disetujui".
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for f in form %}
+        <div class="field">
+          <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+          {{ f }}
+          {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {{ f.errors }}
+        </div>
+        {% endfor %}
+        <div class="pbd-flex pbd-mt">
+          <button class="btn btn-primary" type="submit" {% if not boleh_ubah %}disabled{% endif %}>Simpan Evaluasi Manual</button>
+          <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Ringkasan Perhitungan Engine</div></div>
+    <div class="card-body">
+      <div class="pbd-flex">
+        <div class="pbd-score {% if hitung.skor >= 80 %}ok{% elif hitung.skor >= 55 %}warn{% else %}danger{% endif %}">
+          <span class="nilai">{{ hitung.skor }}</span>
+          <span class="dari">dari 100</span>
+        </div>
+        <div class="pbd-kv-grid" style="flex:1">
+          <div class="pbd-kv-box"><div class="k">Cakupan prioritas</div><div class="v">{{ hitung.cakupan_prioritas_persen }}%</div></div>
+          <div class="pbd-kv-box"><div class="k">Kegiatan program</div><div class="v">{{ hitung.jumlah_program }}</div></div>
+          <div class="pbd-kv-box"><div class="k">Baris RKAS</div><div class="v">{{ hitung.jumlah_baris_anggaran }}</div></div>
+          <div class="pbd-kv-box"><div class="k">Belum ditentukan</div><div class="v">{{ hitung.baris_belum_ditentukan }} baris</div></div>
+        </div>
+      </div>
+      <div class="pbd-temuan pbd-mt">
+        {% for t in hitung.temuan %}
+        <div class="pbd-temuan-item {{ t.level }}">
+          <span class="badge {{ t.level|badge_level }}">{{ t.level|upper }}</span>
+          <div><div class="judul">{{ t.judul }}</div><div class="pesan">{{ t.pesan }}</div></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

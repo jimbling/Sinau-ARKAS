@@ -1,0 +1,63 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Impor Identitas ARKAS{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% if obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Kembali</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Impor dari Profil Sekolah &amp; Penjab Tahunan ARKAS</div>
+        <div class="sub">{% if obj %}Menimpa/melengkapi: <strong>{{ obj.nama }}</strong> ({{ obj.npsn }}){% else %}Membuat satuan pendidikan baru berdasarkan NPSN profil ARKAS{% endif %}</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="note mb-16">
+        Data diambil dari tabel lokal hasil sinkronisasi ARKAS (ProfilSekolah dan PenjabTahun).
+        {% if obj %}Hanya field yang kosong yang diisi, kecuali opsi "Timpa data yang sudah ada" dicentang.{% endif %}
+      </div>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for f in form %}
+        <div class="field">
+          <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+          {% if f.field.widget.input_type == 'checkbox' %}
+            <label class="checkbox-row">{{ f }} <span>{{ f.help_text }}</span></label>
+          {% else %}
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {% endif %}
+          {{ f.errors }}
+        </div>
+        {% endfor %}
+        <button class="btn btn-primary" type="submit">Impor Identitas</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Data Profil ARKAS Terdeteksi</div></div>
+    <div class="card-body">
+      {% if profil %}
+        <dl class="kv">
+          <dt>Nama</dt><dd>{{ profil.nama|default:"—" }}</dd>
+          <dt>NPSN</dt><dd class="pbd-mono">{{ profil.npsn|default:"—" }}</dd>
+          <dt>Alamat</dt><dd>{{ profil.alamat|default:"—" }}</dd>
+          <dt>Kecamatan</dt><dd>{{ profil.kecamatan|default:"—" }}</dd>
+          <dt>Kabupaten</dt><dd>{{ profil.kabupaten|default:"—" }}</dd>
+          <dt>Provinsi</dt><dd>{{ profil.provinsi|default:"—" }}</dd>
+          <dt>Jumlah siswa</dt><dd>{{ profil.jumlah_siswa|default:"—" }}</dd>
+          <dt>Kepala Sekolah</dt><dd>{{ profil.nama_kepala|default:"—" }}</dd>
+          <dt>NIP Kepala</dt><dd class="pbd-mono">{{ profil.nip_kepala|default:"—" }}</dd>
+          <dt>Bendahara</dt><dd>{{ profil.nama_bendahara|default:"—" }}</dd>
+          <dt>Komite</dt><dd>{{ profil.nama_komite|default:"—" }}</dd>
+          <dt>Tempat TTD</dt><dd>{{ profil.tempat_ttd|default:"—" }}</dd>
+        </dl>
+      {% else %}
+        <div class="pbd-muted-box">Belum ada data profil terbaca. Lakukan sinkronisasi ARKAS terlebih dahulu atau isi identitas manual.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

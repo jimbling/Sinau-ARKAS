@@ -1,0 +1,79 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Satuan Pendidikan{% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}
+  <a class="btn" href="{% url 'perencanaan:satuan_impor' %}">Impor dari Profil ARKAS</a>
+  <a class="btn btn-primary" href="{% url 'perencanaan:satuan_baru' %}">+ Tambah Satuan</a>
+  {% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Basis Data Satuan Pendidikan</div>
+      <div class="sub">Identitas sekolah disimpan sekali dan dipakai ulang untuk seluruh dokumen perencanaan.</div>
+    </div>
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-q">Cari</label>
+        <input class="input input-sm" type="search" id="f-q" name="q" value="{{ q }}" placeholder="Nama, NPSN, kabupaten…">
+      </div>
+      <button class="btn btn-sm" type="submit">Cari</button>
+    </form>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Satuan Pendidikan</th>
+            <th>NPSN</th>
+            <th>Jenjang</th>
+            <th>Wilayah</th>
+            <th class="pbd-right">Siswa / Rombel</th>
+            <th class="pbd-right">Rapor</th>
+            <th class="pbd-right">Dokumen</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in daftar %}
+          <tr>
+            <td>
+              <a href="{% url 'perencanaan:satuan_detail' s.pk %}"><strong>{{ s.nama }}</strong></a>
+              <div class="sub">{{ s.nama_kepala|default:"Kepala sekolah belum diisi" }}</div>
+            </td>
+            <td class="pbd-mono">{{ s.npsn }}</td>
+            <td><span class="badge badge-muted">{{ s.jenjang }}</span></td>
+            <td>{{ s.kecamatan }}{% if s.kecamatan and s.kabupaten %}, {% endif %}{{ s.kabupaten }}<div class="sub">{{ s.provinsi }}</div></td>
+            <td class="pbd-right">{{ s.jumlah_siswa }} / {{ s.jumlah_rombel }}</td>
+            <td class="pbd-right">{{ s.jml_rapor }}</td>
+            <td class="pbd-right">{{ s.jml_dokumen }}</td>
+            <td>
+              <div class="pbd-actions">
+                <a class="btn btn-xs" href="{% url 'perencanaan:satuan_detail' s.pk %}">Detail</a>
+                {% if boleh_ubah %}<a class="btn btn-xs" href="{% url 'perencanaan:satuan_ubah' s.pk %}">Ubah</a>{% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" class="empty">
+              Belum ada satuan pendidikan.
+              {% if boleh_ubah %}<a href="{% url 'perencanaan:satuan_baru' %}">Tambah manual</a> atau <a href="{% url 'perencanaan:satuan_impor' %}">impor dari profil ARKAS</a>.{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if profil_bridge.nama or profil_bridge.npsn %}
+<div class="note pbd-mt">
+  Profil ARKAS terdeteksi: <strong>{{ profil_bridge.nama|default:"—" }}</strong> (NPSN {{ profil_bridge.npsn|default:"belum diisi" }}, {{ profil_bridge.kabupaten|default:"—" }}).
+  {% if boleh_ubah %}<a href="{% url 'perencanaan:satuan_impor' %}">Impor identitas ke basis data perencanaan</a>.{% endif %}
+</div>
+{% endif %}
+{% endblock %}

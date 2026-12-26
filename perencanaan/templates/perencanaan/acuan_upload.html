@@ -1,0 +1,38 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Unggah Dokumen Acuan{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:acuan_list' %}">Kembali</a>
+{% endblock %}
+{% block pbd_content %}
+<div class="card" style="max-width: 820px">
+  <div class="card-head">
+    <div>
+      <div class="title">Unggah Dokumen Acuan (.docx)</div>
+      <div class="sub">RKT/RKAS/RKJM lama akan diurai untuk menilai relevansinya terhadap Rapor Pendidikan terbaru.</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="note mb-16">
+      Pilih Rapor Pendidikan pembanding (mis. Rapor 2026 untuk menilai kesiapan dokumen terhadap PBD 2027).
+      Bila satuan dipilih tanpa rapor, engine memakai rapor terbaru milik satuan tersebut.
+      {% if not boleh_ubah %}<br><strong>Hanya Admin/Bendahara yang dapat mengunggah dokumen acuan.</strong>{% endif %}
+    </div>
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
+      {% for f in form %}
+      <div class="field">
+        <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <span style="color:var(--danger)">*</span>{% endif %}</label>
+        {{ f }}
+        {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+        {{ f.errors }}
+      </div>
+      {% endfor %}
+      <div class="pbd-flex pbd-mt">
+        <button class="btn btn-primary" type="submit" {% if not boleh_ubah %}disabled{% endif %}>Unggah &amp; Analisis Relevansi</button>
+        <a class="btn" href="{% url 'perencanaan:acuan_list' %}">Batal</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

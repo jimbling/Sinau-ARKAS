@@ -1,0 +1,215 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}Relevansi Dokumen Acuan{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:acuan_list' %}">Daftar Acuan</a>
+  {% if boleh_ubah %}
+  <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:acuan_hapus' acuan.pk %}" onsubmit="return confirm('Hapus dokumen acuan ini?');">
+    {% csrf_token %}<button class="btn btn-danger" type="submit">Hapus Acuan</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="pbd-hero">
+  <div class="pbd-hero-main">
+    <h2>{{ acuan.judul|default:acuan.nama_file }}</h2>
+    <p>
+      Jenis {{ acuan.get_jenis_display }} · periode {{ acuan.tahun_awal|default:"?" }}{% if acuan.tahun_akhir and acuan.tahun_akhir != acuan.tahun_awal %}–{{ acuan.tahun_akhir }}{% endif %}
+      · {{ acuan.parsed.jumlah_program|default:0 }} program · {{ acuan.parsed.jumlah_indikator|default:0 }} indikator unik
+      {% if acuan.satuan %} · {{ acuan.satuan.nama }}{% endif %}
+    </p>
+    {% if hasil %}
+    <div class="pbd-hero-actions">
+      <span class="badge badge-lg {{ hasil.status_tahun|badge_tahun }}">Status tahun: {{ hasil.status_tahun }}</span>
+      <span class="badge badge-lg badge-muted">Rapor {{ hasil.tahun_rapor }} → target {{ hasil.tahun_target }}</span>
+      <span class="badge badge-lg badge-info">Cakupan prioritas {{ hasil.cakupan_prioritas_persen }}%</span>
+    </div>
+    {% endif %}
+  </div>
+  <div class="card" style="margin:0">
+    <div class="card-head"><div class="title">Putusan Relevansi</div></div>
+    <div class="card-body">
+      {% if hasil %}
+        <div class="pbd-flex">
+          <div class="pbd-score {% if hasil.skor_relevansi >= 75 %}ok{% elif hasil.skor_relevansi >= 45 %}warn{% else %}danger{% endif %}">
+            <span class="nilai">{{ hasil.skor_relevansi }}</span>
+            <span class="dari">dari 100</span>
+          </div>
+          <div>
+            <strong>{{ hasil.putusan }}</strong>
+            <div class="pbd-small pbd-muted" style="margin-top:6px">{{ hasil.catatan_tahun }}</div>
+          </div>
+        </div>
+      {% else %}
+        <div class="pbd-muted-box">Belum ada hasil analisis. Pilih Rapor Pendidikan pembanding di bawah.</div>
+      {% endif %}
+      <form method="post" action="{% url 'perencanaan:acuan_analisis' acuan.pk %}" class="pbd-mt">
+        {% csrf_token %}
+        <div class="field">
+          <label for="id_rapor_analisis">Rapor Pendidikan pembanding</label>
+          <select name="rapor" id="id_rapor_analisis" class="input">
+            {% for r in rapor_tersedia %}
+            <option value="{{ r.pk }}" {% if rapor_terpilih_id == r.pk %}selected{% endif %}>{{ r.satuan.nama }} — Rapor {{ r.tahun }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-sm btn-primary" type="submit" {% if not boleh_ubah or not rapor_tersedia %}disabled{% endif %}>Jalankan Ulang Analisis</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if hasil %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><div class="title">Temuan Utama</div></div>
+    <div class="card-body">
+      <div class="pbd-temuan">
+        {% for t in hasil.temuan %}
+        <div class="pbd-temuan-item warn">
+          <span class="badge badge-warn">TEMUAN</span>
+          <div class="pesan" style="font-size:13px">{{ t }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div class="title">Tindakan yang Disarankan</div></div>
+    <div class="card-body">
+      <ol class="pbd-checklist">
+        {% for t in hasil.tindakan %}<li>{{ t }}</li>{% endfor %}
+      </ol>
+      <div class="pbd-muted-box pbd-mt">
+        Dokumen acuan tidak ditulis ulang otomatis. Gunakan hasil analisis ini sebagai dasar merevisi dokumen lama atau
+        langsung <a href="{% url 'perencanaan:dokumen_generate' %}">generate RKT/RKAS/RKJM baru</a> dari Rapor terbaru.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Prioritas Rapor {{ hasil.tahun_rapor }} vs Dokumen Acuan</div>
+      <div class="sub">{{ hasil.ringkasan.jumlah_prioritas_tercakup }} dari {{ hasil.ringkasan.jumlah_indikator_prioritas_baru }} indikator prioritas sudah memiliki padanan di dokumen.</div>
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Kode</th><th>Indikator Prioritas Rapor {{ hasil.tahun_rapor }}</th><th>Capaian</th><th>Skor</th><th>Akar Masalah Prioritas</th><th>Status di Dokumen</th></tr></thead>
+        <tbody>
+          {% for p in hasil.prioritas_rapor_terbaru %}
+          <tr>
+            <td class="pbd-mono">{{ p.kode }}</td>
+            <td><strong>{{ p.nama }}</strong></td>
+            <td>{{ p.capaian|default:"-" }}</td>
+            <td class="pbd-nowrap">{{ p.skor_text|default:"-" }}</td>
+            <td>{% for a in p.akar_masalah %}<div class="pbd-small">{{ a }}</div>{% endfor %}</td>
+            <td>
+              {% if p.sudah_tercakup %}<span class="badge badge-ok">Sudah ada di dokumen</span>
+              {% else %}<span class="badge badge-danger">Baru — perlu ditambahkan</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if hasil.akar_baru_belum_tercakup %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Akar Masalah Prioritas Baru yang Belum Tercakup ({{ hasil.akar_baru_belum_tercakup|length }})</div>
+      <div class="sub">Akar masalah Rapor terbaru yang belum tampak pada indikator/akar masalah dokumen acuan.</div>
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Indikator</th><th>Kode Akar</th><th>Akar Masalah</th><th>Rekomendasi Kegiatan ARKAS</th></tr></thead>
+        <tbody>
+          {% for a in hasil.akar_baru_belum_tercakup %}
+          <tr>
+            <td><strong>{{ a.indikator_kode }} {{ a.indikator }}</strong></td>
+            <td class="pbd-mono">{{ a.akar_kode }}</td>
+            <td>{{ a.akar_nama }}</td>
+            <td>{% for k in a.rekomendasi_kegiatan %}<div class="pbd-small">• {{ k }}</div>{% empty %}-{% endfor %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Evaluasi Indikator pada Dokumen Acuan ({{ hasil.evaluasi_indikator|length }})</div>
+      <div class="sub">Pemetaan indikator dokumen acuan ke indikator Rapor terbaru beserta status relevansinya.</div>
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Indikator Dokumen</th><th class="pbd-right">Kegiatan</th><th>Padanan Rapor Terbaru</th><th>Status</th><th>Akar Masalah Lama</th><th>Catatan</th></tr></thead>
+        <tbody>
+          {% for e in hasil.evaluasi_indikator %}
+          <tr>
+            <td class="wrap"><strong>{{ e.indikator_dokumen }}</strong>{% if e.contoh_kegiatan %}<div class="sub">{{ e.contoh_kegiatan|join:"; "|truncatechars:180 }}</div>{% endif %}</td>
+            <td class="pbd-right">{{ e.jumlah_kegiatan }}</td>
+            <td>{% if e.indikator_rapor %}<strong>{{ e.indikator_rapor.kode }} {{ e.indikator_rapor.nama }}</strong><div class="sub">{{ e.indikator_rapor.capaian }} · {{ e.indikator_rapor.skor_text }}{% if e.indikator_rapor.perubahan_text %} · {{ e.indikator_rapor.perubahan_text }}{% endif %}</div>{% else %}—{% endif %}</td>
+            <td><span class="badge {{ e.status|badge_status_relevansi }}">{{ e.status }}</span></td>
+            <td class="pbd-small">
+              {% for a in e.akar_dokumen %}<div>{{ a }}</div>{% endfor %}
+              {% if e.akar_tidak_lagi_prioritas %}<div class="pbd-mt"><span class="badge badge-warn">Tidak lagi prioritas</span>
+                {% for a in e.akar_tidak_lagi_prioritas %}<div style="margin-top:3px">{{ a }}</div>{% endfor %}
+              </div>{% endif %}
+            </td>
+            <td class="wrap pbd-small">{{ e.catatan }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="empty">Tidak ada indikator yang dapat diekstrak dari dokumen acuan.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if program %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Program Terekstrak dari Dokumen Acuan ({{ program|length }})</div>
+      <div class="sub">Hasil ekstraksi tabel program pada dokumen .docx.</div>
+    </div>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact kecil">
+        <thead><tr><th>No</th><th>Identifikasi Masalah</th><th>Refleksi Akar Masalah</th><th>Benahi</th><th>Kegiatan</th><th>Penjelasan</th></tr></thead>
+        <tbody>
+          {% for p in program %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td class="wrap">{{ p.indikator }}</td>
+            <td class="wrap">{{ p.akar }}</td>
+            <td class="wrap">{{ p.benahi }}</td>
+            <td class="wrap">{{ p.kegiatan }}</td>
+            <td class="wrap">{{ p.penjelasan }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

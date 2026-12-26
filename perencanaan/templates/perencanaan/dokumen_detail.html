@@ -1,0 +1,386 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}{{ dok.judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:dokumen_list' %}">Dokumen Tersimpan</a>
+  {% if boleh_ubah %}
+  <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:dokumen_regenerasi' dok.pk %}" onsubmit="return confirm('Buat ulang berkas sebagai versi baru? Versi lama tetap tersimpan.');">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit">Buat Ulang Berkas (Versi Baru)</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="pbd-hero">
+  <div class="pbd-hero-main">
+    <h2>{{ dok.judul }}</h2>
+    <p>
+      {{ dok.satuan.nama }} (NPSN {{ dok.satuan.npsn }}) · {{ dok.get_jenis_display }} · periode {{ dok.label_tahun }}
+      · berdasarkan Rapor Pendidikan {{ dok.rapor.tahun|default:"-" }} ({{ dok.rapor.satuan.nama|default:"-" }}).
+    </p>
+    <div class="pbd-hero-actions">
+      <span class="badge badge-lg {% if dok.status == 'DISETUJUI' %}badge-ok{% elif dok.status == 'PERLU_REVISI' %}badge-warn{% else %}badge-muted{% endif %}">Status: {{ dok.get_status_display }}</span>
+      <span class="badge badge-lg badge-muted">Mode: {{ dok.get_mode_analisis_display }}</span>
+      <span class="badge badge-lg badge-info">Versi berkas: {{ dok.versi }}</span>
+    </div>
+  </div>
+  <div class="card" style="margin:0">
+    <div class="card-head"><div class="title">Evaluasi Terakhir</div></div>
+    <div class="card-body">
+      {% if evaluasi %}
+        <div class="pbd-flex">
+          <div class="pbd-score {% if evaluasi.skor >= 80 %}ok{% elif evaluasi.skor >= 55 %}warn{% else %}danger{% endif %}">
+            <span class="nilai">{{ evaluasi.skor }}</span>
+            <span class="dari">dari 100</span>
+          </div>
+          <div>
+            <span class="badge {{ evaluasi.status|badge_evaluasi }} badge-lg">{{ evaluasi.get_status_display }}</span>
+            <div class="sub" style="margin-top:6px">{{ evaluasi.get_sumber_display }} · versi dokumen {{ evaluasi.versi }} · {{ evaluasi.tanggal|date:"d/m/Y H:i" }}</div>
+            {% if evaluasi.oleh %}<div class="sub">Oleh {{ evaluasi.oleh.get_full_name|default:evaluasi.oleh.username }}</div>{% endif %}
+            {% if evaluasi.catatan %}<div class="pbd-small" style="margin-top:6px"><em>{{ evaluasi.catatan }}</em></div>{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="pbd-muted-box">Belum ada evaluasi. Evaluasi otomatis dijalankan saat generate/regenerasi.</div>
+      {% endif %}
+      <div class="pbd-actions pbd-mt">
+        {% if boleh_ubah %}
+        <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:evaluasi_otomatis' dok.pk %}">
+          {% csrf_token %}<button class="btn btn-sm" type="submit">Evaluasi Otomatis Ulang</button>
+        </form>
+        <a class="btn btn-sm btn-primary" href="{% url 'perencanaan:evaluasi_manual' dok.pk %}">Evaluasi Manual</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat stat-card">
+    <div class="stat-body">
+      <div class="label">Total Estimasi RKAS</div>
+      <div class="value" style="font-size:18px">{{ keu.total|rupiah }}</div>
+      <div class="hint">semua baris anggaran</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-body">
+      <div class="label">Ditandai BOS/BOSP</div>
+      <div class="value" style="font-size:18px">{{ keu.bos|rupiah }}</div>
+      <div class="hint">pagu BOS: {{ dok.satuan.dana_bos|rupiah }}</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-body">
+      <div class="label">Ditandai Non-BOS</div>
+      <div class="value" style="font-size:18px">{{ keu.non_bos|rupiah }}</div>
+      <div class="hint">komite/PBPSD/swadaya/lainnya</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-body">
+      <div class="label">Belum Ditentukan</div>
+      <div class="value" style="font-size:18px">{{ keu.belum|rupiah }}</div>
+      <div class="hint">wajib ditinjau manual</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Temuan Evaluasi &amp; Rekomendasi</div>
+        <div class="sub">Hasil penilaian engine: cakupan prioritas, konsistensi program–anggaran, penanda sumber dana, dan pagu BOS.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% if evaluasi and evaluasi.ringkasan.temuan %}
+        <div class="pbd-temuan">
+          {% for t in evaluasi.ringkasan.temuan %}
+          <div class="pbd-temuan-item {{ t.level }}">
+            <span class="badge {{ t.level|badge_level }}">{{ t.level|upper }}</span>
+            <div>
+              <div class="judul">{{ t.judul }}</div>
+              <div class="pesan">{{ t.pesan }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if evaluasi.ringkasan.rekomendasi %}
+          <h3 class="pbd-mt" style="font-size:13.5px">Rekomendasi Tindak Lanjut</h3>
+          <ol class="pbd-checklist">{% for r in evaluasi.ringkasan.rekomendasi %}<li>{{ r }}</li>{% endfor %}</ol>
+        {% endif %}
+      {% else %}
+        <div class="pbd-muted-box">Belum ada temuan evaluasi.</div>
+      {% endif %}
+      {% if evaluasi_list|length > 1 %}
+      <details class="pbd-detail-html pbd-mt">
+        <summary>Riwayat evaluasi ({{ evaluasi_list|length }})</summary>
+        <div class="table-wrap" style="margin-top:8px">
+          <table class="table compact">
+            <thead><tr><th>Tanggal</th><th>Versi</th><th>Sumber</th><th>Status</th><th>Skor</th><th>Catatan</th></tr></thead>
+            <tbody>
+              {% for ev in evaluasi_list %}
+              <tr>
+                <td class="pbd-nowrap">{{ ev.tanggal|date:"d/m/Y H:i" }}</td>
+                <td>v{{ ev.versi }}</td>
+                <td>{{ ev.get_sumber_display }}</td>
+                <td><span class="badge {{ ev.status|badge_evaluasi }}">{{ ev.get_status_display }}</span></td>
+                <td>{{ ev.skor }}</td>
+                <td>{{ ev.catatan|default:"-" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Berkas Tersimpan (Berversi)</div>
+        <div class="sub">Unduh dokumen .docx dan .xlsx hasil generate. Versi lama tidak ditimpa.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      {% for grup in berkas_versi %}
+      <div class="pbd-mb">
+        <div class="pbd-flex-between">
+          <strong>Versi {{ grup.versi }}</strong>
+          {% if grup.terbaru %}<span class="badge badge-ok">Terbaru</span>{% else %}<span class="badge badge-muted">Arsip</span>{% endif %}
+        </div>
+        <div class="table-wrap" style="margin-top:6px">
+          <table class="table compact">
+            <thead><tr><th>Jenis</th><th>Nama Berkas</th><th class="pbd-right">Ukuran</th><th>Dibuat</th><th></th></tr></thead>
+            <tbody>
+              {% for f in grup.files %}
+              <tr>
+                <td><span class="badge badge-muted">{{ f.get_jenis_display }}</span></td>
+                <td class="pbd-mono">{{ f.nama_file }}</td>
+                <td class="pbd-right pbd-nowrap">{{ f.ukuran|filesizeformat }}</td>
+                <td class="pbd-nowrap">{{ f.dibuat_pada|date:"d/m/Y H:i" }}</td>
+                <td><a class="btn btn-xs btn-primary" href="{% url 'perencanaan:berkas_unduh' f.pk %}">Unduh</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% empty %}
+      <div class="pbd-muted-box">Belum ada berkas tersimpan.</div>
+      {% endfor %}
+      {% if ai_status %}<div class="note pbd-small">Catatan analisis: {{ ai_status }}</div>{% endif %}
+      {% if dok.catatan %}<div class="pbd-muted-box pbd-mt"><strong>Catatan penyusun:</strong> {{ dok.catatan }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if prioritas or targets %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Prioritas &amp; Target Rapor</div>
+      <div class="sub">Data analisis yang dipakai untuk menyusun program (tersimpan dalam dokumen).</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="grid cols-2" style="margin-bottom:0">
+      <div>
+        <h3 style="font-size:13.5px">Indikator Prioritas</h3>
+        <div class="table-wrap">
+          <table class="table compact">
+            <thead><tr><th>No</th><th>Indikator</th><th>Capaian</th><th>Skor</th><th>Akar Masalah</th></tr></thead>
+            <tbody>
+              {% for p in prioritas %}
+              <tr>
+                <td>{{ p.prioritas }}</td>
+                <td><strong>{{ p.indikator_kode }} {{ p.indikator_nama }}</strong></td>
+                <td>{{ p.capaian|default:"-" }}</td>
+                <td class="pbd-nowrap">{{ p.skor_text|default:"-" }}</td>
+                <td>{% for a in p.akar_masalah %}<div class="pbd-small">{{ a.akar_kode }} {{ a.akar_nama }}</div>{% endfor %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 style="font-size:13.5px">Target Tahunan</h3>
+        <div class="table-wrap">
+          <table class="table compact">
+            <thead><tr><th>Indikator</th><th>Baseline</th>{% for th in tahun_labels %}<th>Target {{ th }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for t in targets %}
+              <tr>
+                <td>{{ t.indikator_kode }} {{ t.indikator_nama }}</td>
+                <td>{{ t.baseline_text|default:"-" }}</td>
+                {% for v in t.targets %}<td class="pbd-nowrap">{{ v|angka }}{% if t.satuan == "%" %}%{% endif %}</td>{% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Kegiatan Program ({{ program_list|length }})</div>
+      <div class="sub">{% if dok.jenis == "RKJM" %}Tanda tahun target menunjukkan tahun pelaksanaan RKJM.{% else %}Bulan pelaksanaan menjadi kolom jadwal pada tabel RKT.{% endif %} Edit manual lalu "Buat Ulang Berkas" untuk memperbarui dokumen.</div>
+    </div>
+    {% if boleh_ubah %}<a class="btn btn-sm" href="{% url 'perencanaan:program_tambah' dok.pk %}">+ Tambah Kegiatan</a>{% endif %}
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap pbd-table-wrap">
+      <table class="table compact kecil">
+        <thead>
+          <tr>
+            <th>No</th><th>Indikator Prioritas</th><th>Akar Masalah</th><th>Benahi</th><th>Kegiatan</th>
+            <th>Penjelasan</th><th>Jadwal</th><th>Perlu Biaya</th><th class="pbd-right">Estimasi</th><th>Sumber</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in program_list %}
+          <tr id="program-{{ p.pk }}">
+            <td>{{ forloop.counter }}</td>
+            <td class="wrap"><strong>{{ p.indikator_kode }} {{ p.indikator_nama }}</strong><div class="sub">{{ p.capaian }}</div></td>
+            <td class="wrap">{{ p.akar_nama|default:"-" }}</td>
+            <td class="wrap">{{ p.benahi }}</td>
+            <td class="wrap">{{ p.kegiatan }}</td>
+            <td class="wrap">{{ p.penjelasan }}</td>
+            <td>
+              {% if dok.jenis == "RKJM" %}
+                <span class="badge badge-muted">{{ p.tahun_label }}</span>
+              {% else %}
+                {{ p.bulan_label|default:"-" }}
+              {% endif %}
+            </td>
+            <td>{% if p.perlu_biaya %}<span class="badge badge-info">Ya</span>{% else %}<span class="badge badge-ok">Tidak</span>{% endif %}</td>
+            <td class="pbd-right pbd-nowrap">{{ p.estimasi_biaya|rupiah }}</td>
+            <td><span class="badge {{ p.sumber_pembiayaan|badge_sumber }}">{{ p.get_sumber_pembiayaan_display }}</span><div class="sub">{{ p.status_penanda }}</div></td>
+            <td>
+              {% if boleh_ubah %}
+              <div class="pbd-actions">
+                <a class="btn btn-xs" href="{% url 'perencanaan:program_ubah' p.pk %}">Ubah</a>
+                <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:program_hapus' p.pk %}" onsubmit="return confirm('Hapus kegiatan program ini?');">
+                  {% csrf_token %}<button class="btn btn-xs btn-danger" type="submit">Hapus</button>
+                </form>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="11" class="empty">Belum ada kegiatan program.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Rencana Kegiatan dan Anggaran Sekolah (RKAS) — {{ anggaran_list|length }} Baris</div>
+      <div class="sub">
+        Penanda sumber pembiayaan: <strong>BOS</strong>, <strong>Non-BOS</strong>, atau <strong>Belum ditentukan</strong>.
+        Kegiatan prioritas tidak harus memakai dana BOS. Klik "Ubah" untuk menyesuaikan sumber dana, volume/harga, atau catatan.
+      </div>
+    </div>
+    {% if boleh_ubah %}<a class="btn btn-sm" href="{% url 'perencanaan:anggaran_tambah' dok.pk %}">+ Tambah Baris Anggaran</a>{% endif %}
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap pbd-table-wrap">
+      <table class="table compact kecil">
+        <thead>
+          <tr>
+            <th>No</th><th>Tahun</th><th>Kegiatan Benahi</th><th>Kegiatan ARKAS</th><th>Uraian Kegiatan/Barang-Jasa</th>
+            <th>Bulan</th><th class="pbd-right">Jumlah</th><th>Satuan</th><th class="pbd-right">Harga Satuan</th>
+            <th class="pbd-right">Total</th><th>Penanda Sumber Pembiayaan</th><th>Catatan Penyesuaian</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in anggaran_list %}
+          <tr id="anggaran-{{ a.pk }}">
+            <td>{{ forloop.counter }}</td>
+            <td class="pbd-nowrap">{{ a.tahun_label }}</td>
+            <td class="wrap">{{ a.kegiatan_benahi }}</td>
+            <td class="wrap">{{ a.kegiatan_arkas }}</td>
+            <td class="wrap">{{ a.uraian }}{% if a.kode_rekening %}<div class="sub">Kode: {{ a.kode_rekening }}</div>{% endif %}</td>
+            <td class="pbd-nowrap">{{ a.bulan_label }}</td>
+            <td class="pbd-right">{{ a.jumlah|angka }}</td>
+            <td>{{ a.satuan }}</td>
+            <td class="pbd-right pbd-nowrap">{{ a.harga_satuan|rupiah }}</td>
+            <td class="pbd-right pbd-nowrap"><strong>{{ a.total|rupiah }}</strong></td>
+            <td>
+              <span class="badge {{ a.sumber_pembiayaan|badge_sumber }}">{{ a.get_sumber_pembiayaan_display }}</span>
+              <div class="sub">{{ a.label_sumber_dana|default:"-" }}</div>
+              <div class="pbd-small">
+                {% if a.status_penanda == "MANUAL" %}<span class="badge badge-ok">Disetujui manual</span>{% else %}<span class="badge badge-muted">Otomatis</span>{% endif %}
+                {% if a.perlu_validasi %}<span class="badge badge-warn">Perlu validasi</span>{% endif %}
+              </div>
+            </td>
+            <td class="wrap">{{ a.catatan_penyesuaian|default:"-" }}</td>
+            <td>
+              {% if boleh_ubah %}
+              <div class="pbd-actions">
+                <a class="btn btn-xs btn-primary" href="{% url 'perencanaan:anggaran_ubah' a.pk %}">Ubah</a>
+                <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:anggaran_hapus' a.pk %}" onsubmit="return confirm('Hapus baris anggaran ini?');">
+                  {% csrf_token %}<button class="btn btn-xs btn-danger" type="submit">Hapus</button>
+                </form>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="13" class="empty">Belum ada baris anggaran.</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if anggaran_list %}
+        <tfoot>
+          <tr>
+            <td colspan="9" class="pbd-right"><strong>Total</strong></td>
+            <td class="pbd-right pbd-nowrap"><strong>{{ keu.total|rupiah }}</strong></td>
+            <td colspan="3" class="pbd-small">
+              BOS {{ keu.bos|rupiah }} · Non-BOS {{ keu.non_bos|rupiah }} · Belum {{ keu.belum|rupiah }}
+            </td>
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if boleh_ubah %}
+<div class="card">
+  <div class="card-head"><div class="title">Status &amp; Tindakan Dokumen</div></div>
+  <div class="card-body">
+    <div class="pbd-flex-between">
+      <form method="post" action="{% url 'perencanaan:dokumen_status' dok.pk %}" class="pbd-flex">
+        {% csrf_token %}
+        <label for="id_status_dok" class="pbd-small"><strong>Status dokumen:</strong></label>
+        <select name="status" id="id_status_dok" class="input input-sm">
+          {% for kode, label in dok.STATUS %}
+            <option value="{{ kode }}" {% if dok.status == kode %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-sm" type="submit">Simpan Status</button>
+      </form>
+      <form method="post" action="{% url 'perencanaan:dokumen_hapus' dok.pk %}" onsubmit="return confirm('Hapus dokumen ini beserta seluruh berkasnya? Tindakan tidak dapat dibatalkan.');">
+        {% csrf_token %}
+        <button class="btn btn-danger btn-sm" type="submit">Hapus Dokumen</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

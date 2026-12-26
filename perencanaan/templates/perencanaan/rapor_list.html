@@ -1,0 +1,52 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Rapor Pendidikan{% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}<a class="btn btn-primary" href="{% url 'perencanaan:rapor_upload' %}">+ Unggah Rapor (.xlsx)</a>{% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Daftar Rapor Pendidikan</div>
+      <div class="sub">Berkas Excel Rapor Pendidikan yang sudah diparse: indikator, capaian, perubahan, rekomendasi prioritas, akar masalah, dan padanan kegiatan ARKAS.</div>
+    </div>
+    <form method="get" class="filter-bar">
+      <div class="field">
+        <label for="f-satuan">Satuan pendidikan</label>
+        <select class="input input-sm" name="satuan" id="f-satuan" onchange="this.form.submit()">
+          <option value="">Semua satuan</option>
+          {% for s in satuan_list %}<option value="{{ s.pk }}" {% if satuan_id == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nama }}</option>{% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Satuan Pendidikan</th><th>Tahun</th><th class="pbd-right">Indikator</th><th class="pbd-right">Indikator Prioritas</th><th class="pbd-right">Rekomendasi Prioritas</th><th>Diunggah</th><th>Aksi</th></tr></thead>
+        <tbody>
+          {% for r in daftar %}
+          <tr>
+            <td><a href="{% url 'perencanaan:rapor_detail' r.pk %}"><strong>{{ r.satuan.nama }}</strong></a><div class="sub">{{ r.satuan.npsn }}</div></td>
+            <td><strong>{{ r.tahun }}</strong></td>
+            <td class="pbd-right">{{ r.ringkasan.jumlah_indikator|default:r.indikator.count }}</td>
+            <td class="pbd-right">{{ r.ringkasan.jumlah_indikator_prioritas|default:"-" }}</td>
+            <td class="pbd-right">{{ r.ringkasan.jumlah_prioritas|default:"-" }}</td>
+            <td>{{ r.diunggah_pada|date:"d/m/Y H:i" }}</td>
+            <td>
+              <div class="pbd-actions">
+                <a class="btn btn-xs" href="{% url 'perencanaan:rapor_detail' r.pk %}">Lihat</a>
+                {% if boleh_ubah %}<a class="btn btn-xs btn-primary" href="{% url 'perencanaan:dokumen_generate' %}?satuan={{ r.satuan_id }}&rapor={{ r.pk }}">Generate</a>{% endif %}
+                {% if r.path_file %}<a class="btn btn-xs" href="{% url 'perencanaan:rapor_unduh' r.pk %}">Unduh</a>{% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="empty">Belum ada Rapor Pendidikan. {% if boleh_ubah %}<a href="{% url 'perencanaan:rapor_upload' %}">Unggah berkas Rapor Pendidikan (.xlsx)</a>.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

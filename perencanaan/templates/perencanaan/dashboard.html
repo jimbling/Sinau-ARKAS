@@ -1,0 +1,177 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}Perencanaan (PBD){% endblock %}
+{% block topbar_actions %}
+  {% if boleh_ubah %}
+  <a class="btn btn-primary" href="{% url 'perencanaan:dokumen_generate' %}">+ Generate RKT/RKAS atau RKJM</a>
+  {% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="pbd-hero">
+  <div class="pbd-hero-main">
+    <h2>Perencanaan Berbasis Data (PBD)</h2>
+    <p>
+      Susun RKT/RKAS dan RKJM otomatis dari Rapor Pendidikan tiap satuan pendidikan. Analisis deterministik
+      selalu berjalan tanpa internet; AI hanya opsional untuk memperkaya narasi. Setiap baris RKAS diberi
+      penanda sumber pembiayaan (BOS / Non-BOS / Belum ditentukan) yang dapat disesuaikan manual.
+    </p>
+    <div class="pbd-hero-actions">
+      <a class="btn btn-primary" href="{% url 'perencanaan:dokumen_generate' %}">Generate Dokumen</a>
+      <a class="btn" href="{% url 'perencanaan:rapor_upload' %}">Unggah Rapor Pendidikan</a>
+      <a class="btn" href="{% url 'perencanaan:satuan_list' %}">Kelola Satuan Pendidikan</a>
+      <a class="btn" href="{% url 'perencanaan:acuan_upload' %}">Analisis Dokumen Acuan</a>
+    </div>
+  </div>
+  <div class="card" style="margin:0">
+    <div class="card-head"><div class="title">Status AI (Opsional)</div></div>
+    <div class="card-body">
+      {% if ai_status.aktif %}
+        <span class="badge badge-ok badge-lg">Aktif</span>
+      {% else %}
+        <span class="badge badge-muted badge-lg">Nonaktif — mode deterministik</span>
+      {% endif %}
+      <dl class="kv" style="margin-top:10px">
+        <dt>Model</dt><dd>{{ ai_status.model|default:"-" }}</dd>
+        <dt>Base URL</dt><dd class="pbd-mono">{{ ai_status.base_url|default:"-" }}</dd>
+        <dt>API Key</dt><dd class="pbd-mono">{{ ai_status.api_key_masked|default:"belum diisi" }}</dd>
+        <dt>Sumber key</dt><dd>{% if ai_status.sumber_key == "database" %}Database lokal{% elif ai_status.sumber_key == "env" %}Variabel lingkungan{% else %}—{% endif %}</dd>
+      </dl>
+      <a class="btn btn-sm" href="{% url 'perencanaan:konfigurasi_ai' %}">Atur Konfigurasi AI</a>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-4">
+  <div class="stat stat-card">
+    <div class="stat-ico info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Satuan Pendidikan</div>
+      <div class="value">{{ jumlah_satuan }}</div>
+      <div class="hint">identitas tersimpan di basis data</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico purple"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Rapor Pendidikan</div>
+      <div class="value">{{ jumlah_rapor }}</div>
+      <div class="hint">berkas terbaca &amp; terindikator</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Dokumen Tersimpan</div>
+      <div class="value">{{ jumlah_dokumen }}</div>
+      <div class="hint">RKT/RKAS &amp; RKJM berversi</div>
+    </div>
+  </div>
+  <div class="stat stat-card">
+    <div class="stat-ico warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"></use></svg></div>
+    <div class="stat-body">
+      <div class="label">Perlu Ditinjau</div>
+      <div class="value">{{ untuk_ditinjau }}</div>
+      <div class="hint">evaluasi berstatus perlu revisi</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Dokumen Perencanaan Terbaru</div>
+        <div class="sub">Hasil generate tersimpan permanen dan dapat diunduh maupun dievaluasi kapan saja.</div>
+      </div>
+      <a class="btn btn-sm" href="{% url 'perencanaan:dokumen_list' %}">Semua dokumen</a>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table compact">
+          <thead><tr><th>Dokumen</th><th>Jenis</th><th>Tahun</th><th>Evaluasi</th></tr></thead>
+          <tbody>
+            {% for d in dokumen_terbaru %}
+            <tr>
+              <td>
+                <a href="{% url 'perencanaan:dokumen_detail' d.pk %}"><strong>{{ d.judul }}</strong></a>
+                <div class="sub">{{ d.satuan.npsn }} · versi {{ d.versi }} · {{ d.get_mode_analisis_display }}</div>
+              </td>
+              <td><span class="badge {% if d.jenis == 'RKJM' %}badge-purple{% else %}badge-info{% endif %}">{{ d.get_jenis_display }}</span></td>
+              <td class="pbd-nowrap">{{ d.label_tahun }}</td>
+              <td>
+                {% if d.eval_terakhir %}
+                  <span class="badge {% if d.eval_terakhir.status == 'LAYAK' or d.eval_terakhir.status == 'DISETUJUI' %}badge-ok{% else %}badge-warn{% endif %}">{{ d.eval_terakhir.skor }}/100</span>
+                {% else %}<span class="badge badge-muted">belum</span>{% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="empty">Belum ada dokumen. Mulai dengan mengunggah Rapor Pendidikan lalu generate dokumen.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Rapor Pendidikan Terbaru</div>
+        <div class="sub">Berkas Excel Rapor Pendidikan yang sudah diparse menjadi indikator &amp; rekomendasi.</div>
+      </div>
+      <a class="btn btn-sm" href="{% url 'perencanaan:rapor_upload' %}">Unggah Rapor</a>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="table compact">
+          <thead><tr><th>Satuan</th><th>Tahun</th><th>Indikator</th><th>Prioritas</th></tr></thead>
+          <tbody>
+            {% for r in rapor_terbaru %}
+            <tr>
+              <td><a href="{% url 'perencanaan:rapor_detail' r.pk %}"><strong>{{ r.satuan.nama }}</strong></a><div class="sub">{{ r.satuan.npsn }}</div></td>
+              <td>{{ r.tahun }}</td>
+              <td>{{ r.ringkasan.jumlah_indikator|default:r.indikator.count }}</td>
+              <td>{{ r.ringkasan.jumlah_prioritas|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="empty">Belum ada Rapor Pendidikan yang diunggah.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Dokumen Acuan Terbaru (Analisis Relevansi)</div>
+      <div class="sub">Menilai apakah RKT/RKAS/RKJM lama masih relevan dengan Rapor Pendidikan terbaru.</div>
+    </div>
+    <a class="btn btn-sm" href="{% url 'perencanaan:acuan_upload' %}">Unggah Dokumen Acuan</a>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Dokumen</th><th>Jenis</th><th>Periode</th><th>Skor Relevansi</th><th>Putusan</th></tr></thead>
+        <tbody>
+          {% for a in acuan_terbaru %}
+          <tr>
+            <td><a href="{% url 'perencanaan:acuan_detail' a.pk %}"><strong>{{ a.judul|default:a.nama_file }}</strong></a><div class="sub">{{ a.satuan.nama|default:"—" }}</div></td>
+            <td><span class="badge badge-muted">{{ a.get_jenis_display }}</span></td>
+            <td class="pbd-nowrap">{{ a.tahun_awal|default:"-" }}{% if a.tahun_akhir and a.tahun_akhir != a.tahun_awal %}–{{ a.tahun_akhir }}{% endif %}</td>
+            <td>
+              {% if a.hasil_relevansi.skor_relevansi is not None %}<span class="badge {% if a.hasil_relevansi.skor_relevansi >= 75 %}badge-ok{% elif a.hasil_relevansi.skor_relevansi >= 45 %}badge-warn{% else %}badge-danger{% endif %}">{{ a.hasil_relevansi.skor_relevansi }}/100</span>{% else %}<span class="badge badge-muted">belum</span>{% endif %}
+            </td>
+            <td class="pbd-small">{{ a.hasil_relevansi.putusan|default:"Belum dianalisis" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="empty">Belum ada dokumen acuan. Unggah RKT/RKAS/RKJM lama untuk dinilai relevansinya.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

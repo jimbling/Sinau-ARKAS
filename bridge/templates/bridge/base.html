@@ -86,7 +86,7 @@
 
     <nav class="nav" aria-label="Menu aplikasi">
       <div class="nav-group">Pemantauan</div>
-      <a href="{% url 'bridge:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">
+      <a href="{% url 'bridge:dashboard' %}" class="{% if url_name == 'dashboard' and request.resolver_match.namespace == 'bridge' %}active{% endif %}">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dashboard"></use></svg>
         <span class="nav-label">Dashboard</span>
       </a>
@@ -115,6 +115,32 @@
       <a href="{% url 'bridge:mapping_list' %}" class="{% if url_name == 'mapping_list' %}active{% endif %}">
         <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"></use></svg>
         <span class="nav-label">Mapping Rekening</span>
+      </a>
+
+      <div class="nav-group">Perencanaan</div>
+      <a href="{% url 'perencanaan:dashboard' %}" class="{% if request.resolver_match.namespace == 'perencanaan' and menu_aktif == 'dashboard' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trend"></use></svg>
+        <span class="nav-label">Dashboard PBD</span>
+      </a>
+      <a href="{% url 'perencanaan:satuan_list' %}" class="{% if request.resolver_match.namespace == 'perencanaan' and menu_aktif == 'satuan' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"></use></svg>
+        <span class="nav-label">Satuan Pendidikan</span>
+      </a>
+      <a href="{% url 'perencanaan:rapor_list' %}" class="{% if request.resolver_match.namespace == 'perencanaan' and menu_aktif == 'rapor' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"></use></svg>
+        <span class="nav-label">Rapor Pendidikan</span>
+      </a>
+      <a href="{% url 'perencanaan:dokumen_list' %}" class="{% if request.resolver_match.namespace == 'perencanaan' and menu_aktif == 'dokumen' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"></use></svg>
+        <span class="nav-label">Dokumen RKT/RKAS &amp; RKJM</span>
+      </a>
+      <a href="{% url 'perencanaan:acuan_list' %}" class="{% if request.resolver_match.namespace == 'perencanaan' and menu_aktif == 'acuan' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-history"></use></svg>
+        <span class="nav-label">Relevansi Acuan</span>
+      </a>
+      <a href="{% url 'perencanaan:konfigurasi_ai' %}" class="{% if request.resolver_match.namespace == 'perencanaan' and menu_aktif == 'ai' %}active{% endif %}">
+        <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg>
+        <span class="nav-label">Konfigurasi AI</span>
       </a>
 
       <div class="nav-group">Cetak &amp; Kendali</div>

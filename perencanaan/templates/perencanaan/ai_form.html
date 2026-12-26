@@ -1,0 +1,64 @@
+{% extends "perencanaan/base.html" %}
+{% block title %}Konfigurasi AI{% endblock %}
+{% block pbd_content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Konfigurasi AI (Opsional)</div>
+        <div class="sub">AI hanya memperkaya narasi. Tanpa AI, engine deterministik tetap menghasilkan dokumen lengkap.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="note mb-16">
+        <strong>API key tidak wajib ditanam di modul.</strong> Simpan di sini (tersimpan lokal di database aplikasi, ditampilkan tersamar)
+        atau gunakan variabel lingkungan <code>PBD_AI_API_KEY</code>, <code>PBD_AI_BASE_URL</code>, <code>PBD_AI_MODEL</code>.
+        Bila AI nonaktif/gagal/timeout, generate tetap berjalan dengan narasi deterministik.
+      </div>
+      {% if not boleh_ubah %}<div class="note mb-16">Hanya Admin/Bendahara yang dapat mengubah konfigurasi AI.</div>{% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="note mb-16" style="color:var(--danger)">{{ form.non_field_errors }}</div>{% endif %}
+        {% for f in form %}
+        <div class="field">
+          <label for="{{ f.id_for_label }}">{{ f.label }}</label>
+          {% if f.field.widget.input_type == 'checkbox' %}
+            <label class="checkbox-row">{{ f }} <span>{{ f.help_text }}</span></label>
+          {% else %}
+            {{ f }}
+            {% if f.help_text %}<span class="helptext">{{ f.help_text }}</span>{% endif %}
+          {% endif %}
+          {{ f.errors }}
+        </div>
+        {% endfor %}
+        <div class="pbd-flex pbd-mt">
+          <button class="btn btn-primary" type="submit" name="aksi" value="simpan" {% if not boleh_ubah %}disabled{% endif %}>Simpan Konfigurasi</button>
+          <button class="btn" type="submit" name="aksi" value="uji" {% if not boleh_ubah %}disabled{% endif %}>Simpan &amp; Uji Koneksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="title">Status Efektif Saat Ini</div></div>
+    <div class="card-body">
+      {% if status.aktif %}
+        <span class="badge badge-ok badge-lg">Aktif — pengayaan narasi AI tersedia</span>
+      {% else %}
+        <span class="badge badge-muted badge-lg">Nonaktif — mode deterministik</span>
+      {% endif %}
+      <dl class="kv" style="margin-top:12px">
+        <dt>Base URL</dt><dd class="pbd-mono">{{ status.base_url }}</dd>
+        <dt>Model</dt><dd>{{ status.model }}</dd>
+        <dt>API Key</dt><dd class="pbd-mono">{{ status.api_key_masked|default:"belum diisi" }}</dd>
+        <dt>Sumber API Key</dt><dd>{% if status.sumber_key == "database" %}Database lokal (form ini){% elif status.sumber_key == "env" %}Variabel lingkungan PBD_AI_API_KEY{% else %}Belum ada{% endif %}</dd>
+      </dl>
+      <div class="pbd-muted-box pbd-mt">
+        <strong>Kapan AI dipakai?</strong> Hanya bila opsi "Perkaya narasi dengan AI" dicentang pada form generate dan AI berstatus aktif.
+        Data yang dikirim ke provider hanya ringkasan indikator/prioritas dan narasi dasar (tanpa identitas pribadi murid).
+        Untuk data sensitif, gunakan provider yang sesuai kebijakan sekolah/dinas atau biarkan AI nonaktif.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

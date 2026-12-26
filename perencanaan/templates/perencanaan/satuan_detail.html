@@ -1,0 +1,167 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}{{ obj.nama }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:satuan_list' %}">Daftar Satuan</a>
+  {% if boleh_ubah %}
+    <a class="btn" href="{% url 'perencanaan:satuan_impor_detail' obj.pk %}">Impor dari ARKAS</a>
+    <a class="btn" href="{% url 'perencanaan:satuan_ubah' obj.pk %}">Ubah Identitas</a>
+    <a class="btn btn-primary" href="{% url 'perencanaan:rapor_upload' %}?satuan={{ obj.pk }}">Unggah Rapor</a>
+  {% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Identitas Satuan Pendidikan</div>
+        <div class="sub">NPSN {{ obj.npsn }} · {{ obj.jenjang }} {{ obj.status_sekolah }}</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Nama</dt><dd><strong>{{ obj.nama }}</strong></dd>
+        <dt>Alamat</dt><dd>{{ obj.alamat|default:"—" }}, {{ obj.desa }}{% if obj.desa and obj.kecamatan %}, {% endif %}{{ obj.kecamatan }}, {{ obj.kabupaten }}, {{ obj.provinsi }} {{ obj.kode_pos }}</dd>
+        <dt>Kepala Sekolah</dt><dd>{{ obj.nama_kepala|default:"—" }}{% if obj.nip_kepala %} <span class="pbd-muted pbd-mono">NIP {{ obj.nip_kepala }}</span>{% endif %}</dd>
+        <dt>Komite Sekolah</dt><dd>{{ obj.nama_komite|default:"—" }}</dd>
+        <dt>Bendahara</dt><dd>{{ obj.nama_bendahara|default:"—" }}</dd>
+        <dt>Dinas Induk</dt><dd>{{ obj.dinas_induk|default:"—" }} {{ obj.nama_kabupaten_dinas }}</dd>
+        <dt>Akreditasi</dt><dd>{{ obj.akreditasi|default:"—" }}</dd>
+        <dt>Visi</dt><dd>{{ obj.visi|default:"—" }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div class="title">Data Ringkas &amp; Keuangan</div></div>
+    <div class="card-body">
+      <div class="pbd-kv-grid">
+        <div class="pbd-kv-box"><div class="k">Siswa</div><div class="v">{{ obj.jumlah_siswa }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Rombel</div><div class="v">{{ obj.jumlah_rombel }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Guru</div><div class="v">{{ obj.total_guru }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Tendik</div><div class="v">{{ obj.total_tendik }}</div></div>
+      </div>
+      <dl class="kv" style="margin-top:12px">
+        <dt>Pagu BOS/BOSP</dt><dd>{{ obj.dana_bos|rupiah }}</dd>
+        <dt>PBPSD/APBD</dt><dd>{{ obj.dana_pbpsd|rupiah }}</dd>
+        <dt>Komite/Sumbangan</dt><dd>{{ obj.dana_komite|rupiah }}</dd>
+        <dt>Total Pendapatan</dt><dd><strong>{{ obj.total_pendapatan|rupiah }}</strong></dd>
+      </dl>
+      {% if obj.catatan_sarpras %}<div class="pbd-muted-box pbd-mt"><strong>Catatan sarpras:</strong> {{ obj.catatan_sarpras }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Rapor Pendidikan</div>
+      <div class="sub">Rapor tahun terbaru menjadi baseline PBD. Rapor Pendidikan 2026 dipakai untuk menyusun PBD 2027.</div>
+    </div>
+    {% if boleh_ubah %}<a class="btn btn-sm btn-primary" href="{% url 'perencanaan:rapor_upload' %}?satuan={{ obj.pk }}">+ Unggah Rapor</a>{% endif %}
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Tahun</th><th>Judul</th><th class="pbd-right">Indikator</th><th class="pbd-right">Prioritas</th><th>Diunggah</th><th>Aksi</th></tr></thead>
+        <tbody>
+          {% for r in rapor_list %}
+          <tr>
+            <td><strong>{{ r.tahun }}</strong></td>
+            <td>{{ r.judul|default:r.nama_file }}</td>
+            <td class="pbd-right">{{ r.ringkasan.jumlah_indikator|default:r.indikator.count }}</td>
+            <td class="pbd-right">{{ r.ringkasan.jumlah_prioritas|default:"-" }}</td>
+            <td>{{ r.diunggah_pada|date:"d/m/Y H:i" }}</td>
+            <td>
+              <div class="pbd-actions">
+                <a class="btn btn-xs" href="{% url 'perencanaan:rapor_detail' r.pk %}">Lihat Analisis</a>
+                {% if boleh_ubah %}<a class="btn btn-xs btn-primary" href="{% url 'perencanaan:dokumen_generate' %}?satuan={{ obj.pk }}&rapor={{ r.pk }}">Generate Dokumen</a>{% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="empty">Belum ada Rapor Pendidikan untuk satuan ini.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if prioritas %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Rekomendasi Prioritas Rapor {{ rapor_terbaru.tahun }}</div>
+      <div class="sub">{{ prioritas|length }} indikator prioritas · masing-masing dengan akar masalah dan padanan kegiatan.</div>
+    </div>
+    <a class="btn btn-sm" href="{% url 'perencanaan:rapor_detail' rapor_terbaru.pk %}">Detail Rapor</a>
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>No</th><th>Indikator Prioritas</th><th>Capaian</th><th>Skor</th><th>Akar Masalah</th></tr></thead>
+        <tbody>
+          {% for p in prioritas %}
+          <tr>
+            <td>{{ p.prioritas }}</td>
+            <td><strong>{{ p.indikator_kode }} {{ p.indikator_nama }}</strong></td>
+            <td>{{ p.capaian|default:"-" }}</td>
+            <td>{{ p.skor_text|default:"-" }}</td>
+            <td>{% for a in p.akar_masalah %}<div class="pbd-small">{{ a.akar_kode }} {{ a.akar_nama }}</div>{% endfor %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Dokumen Perencanaan Tersimpan</div>
+      <div class="sub">RKT/RKAS dan RKJM yang pernah dihasilkan untuk satuan ini.</div>
+    </div>
+    {% if boleh_ubah and rapor_list %}<a class="btn btn-sm" href="{% url 'perencanaan:dokumen_generate' %}?satuan={{ obj.pk }}">Generate RKT/RKAS / RKJM</a>{% endif %}
+  </div>
+  <div class="card-body tight">
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>Dokumen</th><th>Jenis</th><th>Periode</th><th>Status</th><th class="pbd-right">Total Estimasi</th><th>Versi</th><th>Aksi</th></tr></thead>
+        <tbody>
+          {% for d in dokumen_list %}
+          <tr>
+            <td><a href="{% url 'perencanaan:dokumen_detail' d.pk %}"><strong>{{ d.judul }}</strong></a><div class="sub">Berdasarkan Rapor {{ d.rapor.tahun|default:"-" }}</div></td>
+            <td><span class="badge {% if d.jenis == 'RKJM' %}badge-purple{% else %}badge-info{% endif %}">{{ d.get_jenis_display }}</span></td>
+            <td>{{ d.label_tahun }}</td>
+            <td>
+              <span class="badge badge-muted">{{ d.get_status_display }}</span>
+              {% if d.eval_terakhir %}<div class="sub">Skor {{ d.eval_terakhir.skor }}/100</div>{% endif %}
+            </td>
+            <td class="pbd-right">{{ d.total_estimasi|rupiah }}</td>
+            <td>v{{ d.versi }}</td>
+            <td><a class="btn btn-xs" href="{% url 'perencanaan:dokumen_detail' d.pk %}">Buka</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" class="empty">Belum ada dokumen perencanaan.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if boleh_ubah %}
+<div class="card">
+  <div class="card-head"><div class="title">Hapus Satuan Pendidikan</div></div>
+  <div class="card-body">
+    <p class="pbd-small pbd-muted">Satuan hanya dapat dihapus bila belum memiliki rapor maupun dokumen perencanaan.</p>
+    <form method="post" action="{% url 'perencanaan:satuan_hapus' obj.pk %}" onsubmit="return confirm('Hapus satuan pendidikan {{ obj.nama|escapejs }}?');">
+      {% csrf_token %}
+      <button class="btn btn-danger btn-sm" type="submit">Hapus Satuan</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
