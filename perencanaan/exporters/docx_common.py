@@ -18,6 +18,7 @@ from ..services.katalog import LANDASAN_HUKUM
 
 NAMA_BULAN = BULAN_PANJANG
 NAMA_BULAN_SINGKAT = BULAN_SINGKAT
+FONT_UTAMA = "Arial"
 
 
 def rupiah(nilai) -> str:
@@ -34,21 +35,79 @@ def tanggal_indonesia(nilai: date | None) -> str:
     return f"{nilai.day} {BULAN_PANJANG[nilai.month - 1]} {nilai.year}"
 
 
-def _set_font_style(style, name="Times New Roman", size=11, bold=None, color=None):
+def _atur_rfonts(rpr, name: str):
+    rfonts = rpr.find(qn("w:rFonts"))
+    if rfonts is None:
+        rfonts = OxmlElement("w:rFonts")
+        rpr.append(rfonts)
+    for tema in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
+        rfonts.attrib.pop(qn(tema), None)
+    for atribut in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
+        rfonts.set(qn(atribut), name)
+
+
+def _set_font_style(style, name=FONT_UTAMA, size=11, bold=None, color=None):
     style.font.name = name
     style.font.size = Pt(size)
     if bold is not None:
         style.font.bold = bold
     if color is not None:
         style.font.color.rgb = color
-    rpr = style.element.get_or_add_rPr()
-    rfonts = rpr.find(qn("w:rFonts"))
-    if rfonts is None:
-        rfonts = OxmlElement("w:rFonts")
-        rpr.append(rfonts)
-    rfonts.set(qn("w:ascii"), name)
-    rfonts.set(qn("w:hAnsi"), name)
-    rfonts.set(qn("w:eastAsia"), name)
+    _atur_rfonts(style.element.get_or_add_rPr(), name)
+
+
+def _set_run_font(run, name: str = FONT_UTAMA):
+    """Pastikan seluruh teks yang dibuat memakai Arial, bukan Times New Roman."""
+    run.font.name = name
+    _atur_rfonts(run._element.get_or_add_rPr(), name)
+
+
+def _paksa_rpr_anak(r, name: str = FONT_UTAMA):
+    rpr = r.find(qn("w:rPr"))
+    if rpr is None:
+        rpr = OxmlElement("w:rPr")
+        r.insert(0, rpr)
+    _atur_rfonts(rpr, name)
+
+
+def paksa_font_dokumen(doc, name: str = FONT_UTAMA):
+    """Pastikan seluruh style, run, header, dan footer memakai Arial."""
+    styles_el = doc.styles.element
+    defaults = styles_el.find(qn("w:docDefaults"))
+    if defaults is not None:
+        rpr_def = defaults.find(qn("w:rPrDefault"))
+        if rpr_def is None:
+            rpr_def = OxmlElement("w:rPrDefault")
+            defaults.insert(0, rpr_def)
+        rpr = rpr_def.find(qn("w:rPr"))
+        if rpr is None:
+            rpr = OxmlElement("w:rPr")
+            rpr_def.append(rpr)
+        _atur_rfonts(rpr, name)
+    for style in styles_el.iter(qn("w:style")):
+        rpr = style.find(qn("w:rPr"))
+        if rpr is None:
+            rpr = OxmlElement("w:rPr")
+            pengikut = None
+            for tag in ("w:tblPr", "w:trPr", "w:tcPr", "w:tblStylePr"):
+                pengikut = style.find(qn(tag))
+                if pengikut is not None:
+                    break
+            if pengikut is not None:
+                pengikut.addprevious(rpr)
+            else:
+                style.append(rpr)
+        _atur_rfonts(rpr, name)
+    for rpr in styles_el.iter(qn("w:rPr")):
+        _atur_rfonts(rpr, name)
+    akar = [doc.element.body]
+    for part in doc.part.package.parts:
+        ct = getattr(part, "content_type", "") or ""
+        if ct.endswith(("wordprocessingml.header+xml", "wordprocessingml.footer+xml")) and hasattr(part, "element"):
+            akar.append(part.element)
+    for root in akar:
+        for r in root.iter(qn("w:r")):
+            _paksa_rpr_anak(r, name)
 
 
 def atur_section(section, landscape: bool = False):
@@ -71,17 +130,30 @@ def atur_section(section, landscape: bool = False):
 def buat_dokumen() -> Document:
     doc = Document()
     _set_font_style(doc.styles["Normal"], size=11)
-    try:
-        _set_font_style(doc.styles["Heading 1"], size=14, bold=True, color=RGBColor(0, 0, 0))
-        _set_font_style(doc.styles["Heading 2"], size=12, bold=True, color=RGBColor(0, 0, 0))
-        _set_font_style(doc.styles["Heading 3"], size=11, bold=True, color=RGBColor(0, 0, 0))
-    except KeyError:
-        pass
+    for nama_style, ukuran, tebal in (
+        ("Heading 1", 14, True),
+        ("Heading 2", 12, True),
+        ("Heading 3", 11, True),
+        ("List Bullet", 11, None),
+        ("List Paragraph", 11, None),
+        ("No Spacing", 11, None),
+        ("Title", 16, True),
+        ("Subtitle", 12, None),
+        ("Caption", 10, None),
+        ("Quote", 11, None),
+        ("Footer", 10, None),
+        ("Header", 10, None),
+    ):
+        try:
+            _set_font_style(doc.styles[nama_style], size=ukuran, bold=tebal, color=RGBColor(0, 0, 0) if nama_style.startswith("Heading") else None)
+        except KeyError:
+            pass
     atur_section(doc.sections[0], landscape=False)
     # Footer nomor halaman
     footer_p = doc.sections[0].footer.paragraphs[0]
     footer_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = footer_p.add_run()
+    _set_run_font(run)
     fld = OxmlElement("w:fldSimple")
     fld.set(qn("w:instr"), "PAGE")
     run._r.addnext(fld)
@@ -98,6 +170,8 @@ def heading(doc: Document, teks: str, level: int = 1, center: bool = False):
     p = doc.add_heading(teks, level=level)
     if center:
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for run in p.runs:
+        _set_run_font(run)
     return p
 
 
@@ -112,6 +186,7 @@ def paragraf(doc: Document, teks: str = "", bold: bool = False, italic: bool = F
     p.paragraph_format.space_after = Pt(space_after)
     if teks:
         run = p.add_run(teks)
+        _set_run_font(run)
         run.bold = bold
         run.italic = italic
         if size:
@@ -129,9 +204,12 @@ def daftar_poin(doc: Document, items: list[str], style: str = "List Bullet"):
         if not str(item or "").strip():
             continue
         try:
-            doc.add_paragraph(str(item).strip(), style=style)
+            p = doc.add_paragraph(str(item).strip(), style=style)
         except KeyError:
-            paragraf(doc, "• " + str(item).strip())
+            p = paragraf(doc, "• " + str(item).strip())
+        else:
+            for run in p.runs:
+                _set_run_font(run)
 
 
 def daftar_nomor(doc: Document, items: list[str]):
@@ -186,6 +264,7 @@ def isi_sel(cell, teks, bold: bool = False, size: float = 8, align: str = "left"
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.space_before = Pt(0)
         run = p.add_run(line)
+        _set_run_font(run)
         run.bold = bold
         run.font.size = Pt(size)
     cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
@@ -262,16 +341,19 @@ def _blok_ttd(cell, pembuka: str, nama: str, nip: str = "", pangkat: str = "", g
     if nama:
         p = cell.add_paragraph()
         r = p.add_run(nama)
+        _set_run_font(r)
         r.bold = True
         r.font.size = Pt(10)
         r.underline = True
     if pangkat:
         p = cell.add_paragraph()
         r = p.add_run(pangkat)
+        _set_run_font(r)
         r.font.size = Pt(9)
     if nip:
         p = cell.add_paragraph()
         r = p.add_run(f"NIP {nip}")
+        _set_run_font(r)
         r.font.size = Pt(9)
     cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
 

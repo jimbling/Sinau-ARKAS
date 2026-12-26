@@ -14,6 +14,10 @@ dan **tidak menulis** ke database/folder ARKAS.
    Unggah berkas `.xlsx` hasil unduhan Rapor Pendidikan. Parser membaca
    indikator, rekomendasi prioritas (akar masalah + inspirasi kegiatan), dan
    rekomendasi keseluruhan. Ringkasan ditampilkan di halaman detail.
+   Untuk melihat **tren naik/turun/stagnan** di Dashboard, unggah juga rapor
+   tahun sebelumnya untuk satuan yang sama (mis. 2025). Rapor lama otomatis
+   ditandai sebagai *pembanding tren*, tidak dipakai otomatis untuk PBD, dan
+   indikator dengan instrumen penilaian berbeda ditandai terpisah.
 3. **Generate Dokumen** (`/perencanaan/dokumen/generate/`)
    Pilih satuan, rapor, jenis (`RKT_RKAS` atau `RKJM`), dan periode.
    Engine deterministik (offline) menyusun:
@@ -26,6 +30,15 @@ dan **tidak menulis** ke database/folder ARKAS.
      `BELUM_DITENTUKAN`, dengan label bebas (mis. Komite Sekolah) dan status
      `OTOMATIS`/`MANUAL`. Kegiatan prioritas **tidak harus** memakai dana BOS.
    - Klik **Buat Ulang Berkas (Versi Baru)**; versi lama tetap tersimpan.
+   - Dokumen Word RKT/RKAS dan RKJM memakai font **Arial** (termasuk judul,
+     tabel, dan footer).
+   - Gunakan **Pratinjau PDF Sebelum Unduh Word** dari blok *Berkas Tersimpan
+     (Berversi)* di halaman dokumen. Halaman pratinjau berdiri sendiri
+     (`/perencanaan/dokumen/<id>/pratinjau/`), tidak disatukan di tab Dokumen
+     Tersimpan, menampilkan PDF per versi berkas Word, serta menyediakan form
+     cepat untuk memperbaiki visi/misi/tujuan dan tautan ke edit identitas,
+     program, dan anggaran di sistem. Setelah data diperbaiki, buat ulang
+     berkas agar PDF pratinjau dan Word versi baru memuat perubahan.
 5. **Evaluasi**
    - Otomatis saat generate/regenerasi (cakupan prioritas, konsistensi
      program–anggaran, penanda sumber dana, pagu BOS).
@@ -46,6 +59,18 @@ dan **tidak menulis** ke database/folder ARKAS.
   saat generate dan konfigurasi aktif. Kegagalan/timeout otomatis kembali ke
   narasi deterministik.
 - Provider kompatibel OpenAI (`/chat/completions`) dipanggil via `urllib`.
+
+## Pratinjau PDF
+
+- PDF pratinjau dibuat dari berkas `.docx` versi terpilih memakai
+  Microsoft Word (COM via PowerShell) bila tersedia, atau LibreOffice
+  headless sebagai cadangan. Hasilnya di-cache di
+  `perencanaan_data/pratinjau/<id_dokumen>/` dan disajikan inline dengan
+  `FileResponse` (butuh login).
+- Bila server tidak memiliki Word/LibreOffice, halaman pratinjau menampilkan
+  pesan kesalahan yang jelas; unduhan Word tetap bisa dilakukan.
+- Setelah berkas di-generate ulang, versi lama tetap dapat dipratinjau lewat
+  parameter `?versi=<n>`.
 
 ## Penyimpanan berkas
 

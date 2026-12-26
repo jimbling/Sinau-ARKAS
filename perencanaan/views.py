@@ -9,10 +9,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from bridge.services import boleh_ubah, catat_audit
@@ -55,8 +56,16 @@ from .services.generator import (
     regenerasi_dokumen,
 )
 from .services.impor import data_profil_bridge, impor_identitas_dari_bridge
+from .services.pdf_pratinjau import (
+    JENIS_DOCX,
+    PratinjauError,
+    berkas_docx_terpilih,
+    hapus_pratinjau_dokumen,
+    siapkan_pratinjau,
+)
 from .services.rapor_io import hapus_rapor, impor_rapor
 from .services.relevansi import analisis_relevansi
+from .services.tren import tren_per_satuan
 
 log = logging.getLogger("perencanaan.views")
 
@@ -66,6 +75,18 @@ def _boleh_ubah(request) -> bool:
         return True
     messages.error(request, "Anda tidak memiliki hak untuk melakukan aksi ini (hanya Admin/Bendahara).")
     return False
+
+
+def _kembali_aman(request) -> str:
+    """Ambil URL tujuan kembali yang aman (hanya di dalam modul perencanaan)."""
+    kandidat = (request.POST.get("kembali") or request.GET.get("kembali") or "").strip()
+    if not kandidat or not kandidat.startswith("/perencanaan/"):
+        return ""
+    if not url_has_allowed_host_and_scheme(
+        kandidat, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return ""
+    return kandidat
 
 
 def _pisah_berkas_per_versi(dok: DokumenPerencanaan) -> list[dict]:
@@ -106,6 +127,7 @@ def dashboard(request):
         "dokumen_terbaru": dokumen_terbaru,
         "rapor_terbaru": rapor_terbaru,
         "acuan_terbaru": acuan_terbaru,
+        "tren_rapor": tren_per_satuan(),
         "ai_status": ai_service.status_ringkas(),
         "menu_aktif": "dashboard",
     }
@@ -168,21 +190,23 @@ def satuan_baru(request):
 @login_required
 def satuan_ubah(request, pk: int):
     obj = get_object_or_404(SatuanPendidikan, pk=pk)
+    kembali = _kembali_aman(request)
+    tujuan = kembali or reverse("perencanaan:satuan_detail", args=[obj.pk])
     if request.method == "POST":
         if not _boleh_ubah(request):
-            return redirect("perencanaan:satuan_detail", pk=obj.pk)
+            return redirect(tujuan)
         form = SatuanPendidikanForm(request.POST, instance=obj)
         if form.is_valid():
             obj = form.save()
             catat_audit(request.user, "PBD_SATUAN_UBAH", "SatuanPendidikan", str(obj.pk), f"Identitas {obj.nama} diperbarui.", {})
             messages.success(request, "Identitas satuan pendidikan berhasil diperbarui.")
-            return redirect("perencanaan:satuan_detail", pk=obj.pk)
+            return redirect(tujuan)
     else:
         form = SatuanPendidikanForm(instance=obj)
     return render(
         request,
         "perencanaan/satuan_form.html",
-        {"judul": f"Ubah Identitas — {obj.nama}", "form": form, "obj": obj, "menu_aktif": "satuan"},
+        {"judul": f"Ubah Identitas — {obj.nama}", "form": form, "obj": obj, "kembali": kembali, "menu_aktif": "satuan"},
     )
 
 
@@ -284,6 +308,11 @@ def rapor_list(request):
     if satuan_id.isdigit():
         qs = qs.filter(satuan_id=int(satuan_id))
     daftar = list(qs)
+    terbaru_per_satuan: dict[int, int] = {}
+    for r in daftar:
+        terbaru_per_satuan.setdefault(r.satuan_id, r.pk)
+    for r in daftar:
+        r.adalah_terbaru = terbaru_per_satuan.get(r.satuan_id) == r.pk
     return render(
         request,
         "perencanaan/rapor_list.html",
@@ -347,6 +376,7 @@ def rapor_detail(request, pk: int):
         rapor.indikator.filter(level="SUB", skor__isnull=False).exclude(kategori_capaian="Tidak Tersedia").order_by("skor", "urutan")[:12]
     )
     dokumen_list = list(rapor.dokumen.order_by("-dibuat_pada"))
+    adalah_pembanding = rapor.satuan.rapor.filter(tahun__gt=rapor.tahun).exists()
     return render(
         request,
         "perencanaan/rapor_detail.html",
@@ -358,6 +388,7 @@ def rapor_detail(request, pk: int):
             "prioritas": prioritas,
             "sub_terendah": sub_terendah,
             "dokumen_list": dokumen_list,
+            "adalah_pembanding": adalah_pembanding,
             "menu_aktif": "rapor",
         },
     )
@@ -517,6 +548,128 @@ def dokumen_detail(request, pk: int):
 
 
 @login_required
+def dokumen_pratinjau(request, pk: int):
+    """Halaman khusus pratinjau PDF RKT/RKAS atau RKJM sebelum unduh Word."""
+    dok = get_object_or_404(DokumenPerencanaan.objects.select_related("satuan", "rapor"), pk=pk)
+    versi = request.GET.get("versi")
+    versi = int(versi) if versi and str(versi).isdigit() else None
+
+    docx_files = list(dok.berkas.filter(jenis__in=JENIS_DOCX).order_by("-versi", "-dibuat_pada", "-pk"))
+    versi_map: "OrderedDict[int, FileDokumen]" = OrderedDict()
+    for f in docx_files:
+        versi_map.setdefault(f.versi, f)
+    daftar_versi = [
+        {"versi": v, "berkas": f, "terbaru": idx == 0}
+        for idx, (v, f) in enumerate(versi_map.items())
+    ]
+
+    docx = berkas_docx_terpilih(dok, versi)
+    pdf_error = ""
+    pdf_siap = False
+    try:
+        docx, _path_pdf, _dibuat_baru = siapkan_pratinjau(dok, versi)
+        pdf_siap = True
+    except PratinjauError as exc:
+        pdf_error = str(exc)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Gagal menyiapkan pratinjau PDF dokumen %s: %s", dok.pk, exc)
+        pdf_error = f"Pratinjau PDF gagal disiapkan: {exc}"
+
+    data_berubah = False
+    if docx is not None:
+        satuan = dok.satuan
+        if satuan.diperbarui_pada and satuan.diperbarui_pada > docx.dibuat_pada:
+            data_berubah = True
+        ringkasan = dok.ringkasan or {}
+        if "jumlah_program" in ringkasan and ringkasan.get("jumlah_program") != dok.program.count():
+            data_berubah = True
+        if "jumlah_baris_anggaran" in ringkasan and ringkasan.get("jumlah_baris_anggaran") != dok.anggaran.count():
+            data_berubah = True
+        if "total_estimasi" in ringkasan and str(ringkasan.get("total_estimasi")) != str(dok.total_estimasi):
+            data_berubah = True
+
+    return render(
+        request,
+        "perencanaan/pratinjau.html",
+        {
+            "judul": f"Pratinjau PDF — {dok.judul}",
+            "dok": dok,
+            "docx": docx,
+            "daftar_versi": daftar_versi,
+            "versi_terpilih": docx.versi if docx else versi,
+            "pdf_error": pdf_error,
+            "pdf_siap": pdf_siap,
+            "data_berubah": data_berubah,
+            "jumlah_misi": len(dok.satuan.daftar_baris(dok.satuan.misi)),
+            "jumlah_indikator_visi": len(dok.satuan.daftar_baris(dok.satuan.indikator_visi)),
+            "jumlah_tujuan": len(dok.satuan.daftar_baris(dok.satuan.tujuan)),
+            "menu_aktif": "dokumen",
+        },
+    )
+
+
+@login_required
+def dokumen_pratinjau_pdf(request, pk: int):
+    """Sajikan berkas PDF pratinjau secara inline (dibuat/di-cache otomatis)."""
+    dok = get_object_or_404(DokumenPerencanaan, pk=pk)
+    versi = request.GET.get("versi")
+    versi = int(versi) if versi and str(versi).isdigit() else None
+    try:
+        docx, path_pdf, _ = siapkan_pratinjau(dok, versi)
+    except PratinjauError as exc:
+        return HttpResponse(str(exc), status=503, content_type="text/plain; charset=utf-8")
+    except Exception as exc:  # noqa: BLE001
+        log.exception("Gagal menyajikan pratinjau PDF dokumen %s: %s", dok.pk, exc)
+        return HttpResponse(
+            "Pratinjau PDF gagal disiapkan. Periksa konfigurasi Microsoft Word/LibreOffice di server.",
+            status=500,
+            content_type="text/plain; charset=utf-8",
+        )
+    nama_pdf = (docx.nama_file.rsplit(".", 1)[0] if docx.nama_file else f"Pratinjau_{dok.pk}") + ".pdf"
+    resp = FileResponse(
+        path_pdf.open("rb"),
+        as_attachment=False,
+        filename=nama_pdf,
+        content_type="application/pdf",
+    )
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+@login_required
+@require_POST
+def dokumen_pratinjau_visi_misi(request, pk: int):
+    """Simpan koreksi visi/misi/tujuan dari halaman pratinjau tanpa keluar halaman."""
+    dok = get_object_or_404(DokumenPerencanaan.objects.select_related("satuan"), pk=pk)
+    if not _boleh_ubah(request):
+        return redirect("perencanaan:dokumen_pratinjau", pk=dok.pk)
+    satuan = dok.satuan
+    nama_field = ("visi", "indikator_visi", "misi", "tujuan")
+    berubah = []
+    for nama in nama_field:
+        if nama in request.POST:
+            nilai = (request.POST.get(nama) or "").strip()
+            if getattr(satuan, nama) != nilai:
+                setattr(satuan, nama, nilai)
+                berubah.append(nama)
+    if berubah:
+        satuan.save(update_fields=[*berubah, "diperbarui_pada"])
+        catat_audit(
+            request.user, "PBD_SATUAN_VISI_MISI", "SatuanPendidikan", str(satuan.pk),
+            f"Visi/misi/tujuan {satuan.nama} diperbarui dari halaman pratinjau {dok.judul}.",
+            {"field": berubah},
+        )
+        messages.success(
+            request,
+            "Visi, misi, dan tujuan tersimpan di sistem. Klik \"Buat Ulang Berkas\" agar perubahan tampil di PDF pratinjau dan Word.",
+        )
+    else:
+        messages.info(request, "Tidak ada perubahan pada visi, misi, dan tujuan.")
+    return redirect("perencanaan:dokumen_pratinjau", pk=dok.pk)
+
+
+@login_required
 @require_POST
 def dokumen_regenerasi(request, pk: int):
     dok = get_object_or_404(DokumenPerencanaan, pk=pk)
@@ -528,7 +681,8 @@ def dokumen_regenerasi(request, pk: int):
         f"Berkas {dok.judul} dibuat ulang (versi {dok.versi}).", {"versi": dok.versi},
     )
     messages.success(request, f"Berkas berhasil dibuat ulang sebagai versi {dok.versi}. Versi lama tetap tersimpan.")
-    return redirect("perencanaan:dokumen_detail", pk=dok.pk)
+    tujuan = _kembali_aman(request) or reverse("perencanaan:dokumen_detail", args=[dok.pk])
+    return redirect(tujuan)
 
 
 @login_required
@@ -558,6 +712,7 @@ def dokumen_hapus(request, pk: int):
     judul = dok.judul
     for f in dok.berkas.all():
         penyimpanan.hapus(f.path_file)
+    hapus_pratinjau_dokumen(dok.pk)
     dok.delete()
     catat_audit(request.user, "PBD_DOKUMEN_HAPUS", "DokumenPerencanaan", str(pk), f"{judul} dihapus beserta berkasnya.", {})
     messages.success(request, f"{judul} dihapus.")

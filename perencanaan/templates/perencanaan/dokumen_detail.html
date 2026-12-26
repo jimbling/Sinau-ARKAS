@@ -145,6 +145,7 @@
         <div class="title">Berkas Tersimpan (Berversi)</div>
         <div class="sub">Unduh dokumen .docx dan .xlsx hasil generate. Versi lama tidak ditimpa.</div>
       </div>
+      <a class="btn btn-sm btn-primary" href="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}">Pratinjau PDF Sebelum Unduh Word</a>
     </div>
     <div class="card-body">
       {% for grup in berkas_versi %}
@@ -163,7 +164,14 @@
                 <td class="pbd-mono">{{ f.nama_file }}</td>
                 <td class="pbd-right pbd-nowrap">{{ f.ukuran|filesizeformat }}</td>
                 <td class="pbd-nowrap">{{ f.dibuat_pada|date:"d/m/Y H:i" }}</td>
-                <td><a class="btn btn-xs btn-primary" href="{% url 'perencanaan:berkas_unduh' f.pk %}">Unduh</a></td>
+                <td>
+                  <div class="pbd-actions">
+                    {% if f.jenis == "RKT_RKAS_DOCX" or f.jenis == "RKJM_DOCX" %}
+                    <a class="btn btn-xs" href="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}?versi={{ f.versi }}">Pratinjau PDF</a>
+                    {% endif %}
+                    <a class="btn btn-xs btn-primary" href="{% url 'perencanaan:berkas_unduh' f.pk %}">Unduh</a>
+                  </div>
+                </td>
               </tr>
               {% endfor %}
             </tbody>
@@ -230,17 +238,30 @@
 </div>
 {% endif %}
 
-<div class="card">
+<div class="card" id="program">
   <div class="card-head">
     <div>
       <div class="title">Kegiatan Program ({{ program_list|length }})</div>
-      <div class="sub">{% if dok.jenis == "RKJM" %}Tanda tahun target menunjukkan tahun pelaksanaan RKJM.{% else %}Bulan pelaksanaan menjadi kolom jadwal pada tabel RKT.{% endif %} Edit manual lalu "Buat Ulang Berkas" untuk memperbarui dokumen.</div>
+      <div class="sub">{% if dok.jenis == "RKJM" %}Tanda tahun target menunjukkan tahun pelaksanaan RKJM.{% else %}Bulan pelaksanaan menjadi kolom jadwal pada tabel RKT.{% endif %} Edit manual lalu "Buat Ulang Berkas" untuk memperbarui dokumen. Tabel dapat digulir ke samping dan ke bawah di dalam kartu.</div>
     </div>
     {% if boleh_ubah %}<a class="btn btn-sm" href="{% url 'perencanaan:program_tambah' dok.pk %}">+ Tambah Kegiatan</a>{% endif %}
   </div>
   <div class="card-body tight">
-    <div class="table-wrap pbd-table-wrap">
-      <table class="table compact kecil">
+    <div class="table-wrap pbd-table-wrap pbd-table-scroll">
+      <table class="table compact kecil pbd-table-program">
+        <colgroup>
+          <col class="pbd-col-no">
+          <col class="pbd-col-indikator">
+          <col class="pbd-col-akar">
+          <col class="pbd-col-benahi">
+          <col class="pbd-col-kegiatan">
+          <col class="pbd-col-penjelasan">
+          <col class="pbd-col-jadwal">
+          <col class="pbd-col-biaya">
+          <col class="pbd-col-estimasi">
+          <col class="pbd-col-sumber">
+          <col class="pbd-col-aksi">
+        </colgroup>
         <thead>
           <tr>
             <th>No</th><th>Indikator Prioritas</th><th>Akar Masalah</th><th>Benahi</th><th>Kegiatan</th>
@@ -250,23 +271,23 @@
         <tbody>
           {% for p in program_list %}
           <tr id="program-{{ p.pk }}">
-            <td>{{ forloop.counter }}</td>
-            <td class="wrap"><strong>{{ p.indikator_kode }} {{ p.indikator_nama }}</strong><div class="sub">{{ p.capaian }}</div></td>
-            <td class="wrap">{{ p.akar_nama|default:"-" }}</td>
-            <td class="wrap">{{ p.benahi }}</td>
-            <td class="wrap">{{ p.kegiatan }}</td>
-            <td class="wrap">{{ p.penjelasan }}</td>
-            <td>
+            <td class="pbd-wrap">{{ forloop.counter }}</td>
+            <td class="wrap pbd-wrap"><strong>{{ p.indikator_kode }} {{ p.indikator_nama }}</strong><div class="sub">{{ p.capaian }}</div></td>
+            <td class="wrap pbd-wrap">{{ p.akar_nama|default:"-" }}</td>
+            <td class="wrap pbd-wrap">{{ p.benahi }}</td>
+            <td class="wrap pbd-wrap">{{ p.kegiatan }}</td>
+            <td class="wrap pbd-wrap">{{ p.penjelasan }}</td>
+            <td class="pbd-wrap">
               {% if dok.jenis == "RKJM" %}
                 <span class="badge badge-muted">{{ p.tahun_label }}</span>
               {% else %}
                 {{ p.bulan_label|default:"-" }}
               {% endif %}
             </td>
-            <td>{% if p.perlu_biaya %}<span class="badge badge-info">Ya</span>{% else %}<span class="badge badge-ok">Tidak</span>{% endif %}</td>
-            <td class="pbd-right pbd-nowrap">{{ p.estimasi_biaya|rupiah }}</td>
-            <td><span class="badge {{ p.sumber_pembiayaan|badge_sumber }}">{{ p.get_sumber_pembiayaan_display }}</span><div class="sub">{{ p.status_penanda }}</div></td>
-            <td>
+            <td class="pbd-wrap">{% if p.perlu_biaya %}<span class="badge badge-info">Ya</span>{% else %}<span class="badge badge-ok">Tidak</span>{% endif %}</td>
+            <td class="pbd-right pbd-wrap">{{ p.estimasi_biaya|rupiah }}</td>
+            <td class="pbd-wrap"><span class="badge {{ p.sumber_pembiayaan|badge_sumber }}">{{ p.get_sumber_pembiayaan_display }}</span><div class="sub">{{ p.status_penanda }}</div></td>
+            <td class="pbd-wrap">
               {% if boleh_ubah %}
               <div class="pbd-actions">
                 <a class="btn btn-xs" href="{% url 'perencanaan:program_ubah' p.pk %}">Ubah</a>
@@ -286,7 +307,7 @@
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="anggaran">
   <div class="card-head">
     <div>
       <div class="title">Rencana Kegiatan dan Anggaran Sekolah (RKAS) — {{ anggaran_list|length }} Baris</div>

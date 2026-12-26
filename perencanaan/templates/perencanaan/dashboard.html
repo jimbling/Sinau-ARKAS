@@ -76,6 +76,121 @@
   </div>
 </div>
 
+<div class="card" id="tren-rapor">
+  <div class="card-head">
+    <div>
+      <div class="title">Tren Rapor Pendidikan Antar Tahun</div>
+      <div class="sub">
+        Bandingkan Rapor terbaru tiap satuan dengan Rapor tahun sebelumnya yang sudah diunggah.
+        Rapor pembanding hanya dipakai untuk membaca tren naik/turun/stagnan, tidak dipakai otomatis untuk PBD.
+      </div>
+    </div>
+    {% if boleh_ubah %}<a class="btn btn-sm" href="{% url 'perencanaan:rapor_upload' %}">Unggah Rapor Pembanding</a>{% endif %}
+  </div>
+  <div class="card-body">
+    {% for t in tren_rapor %}
+    <div class="pbd-tren-satuan">
+      <div class="pbd-flex-between">
+        <div>
+          <strong>{{ t.satuan.nama }}</strong>
+          <span class="pbd-small pbd-muted"> · NPSN {{ t.satuan.npsn }}</span>
+          <div class="pbd-small pbd-muted">
+            Rapor terbaru: <a href="{% url 'perencanaan:rapor_detail' t.rapor_baru.pk %}">tahun {{ t.tahun_baru }}</a>
+            {% if t.ada_pembanding %}
+              · pembanding: <a href="{% url 'perencanaan:rapor_detail' t.rapor_lama.pk %}">tahun {{ t.tahun_lama }}</a>
+            {% endif %}
+          </div>
+        </div>
+        {% if t.ada_pembanding %}
+        <div class="pbd-tren-chips">
+          <span class="badge badge-ok">Naik {{ t.hasil.ringkasan.NAIK }}</span>
+          <span class="badge badge-danger">Turun {{ t.hasil.ringkasan.TURUN }}</span>
+          <span class="badge badge-muted">Tetap/stagnan {{ t.hasil.ringkasan.TETAP }}</span>
+          {% if t.hasil.ringkasan.INSTRUMEN_BERBEDA %}<span class="badge badge-warn">Instrumen berbeda {{ t.hasil.ringkasan.INSTRUMEN_BERBEDA }}</span>{% endif %}
+          {% if t.hasil.ringkasan.TIDAK_LENGKAP %}<span class="badge badge-muted">Data tidak lengkap {{ t.hasil.ringkasan.TIDAK_LENGKAP }}</span>{% endif %}
+          {% if t.hasil.ringkasan.BARU %}<span class="badge badge-info">Indikator baru {{ t.hasil.ringkasan.BARU }}</span>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      {% if t.ada_pembanding %}
+      <div class="pbd-tren-meta">
+        <strong>{{ t.hasil.ringkasan.TOTAL }}</strong> indikator utama &amp; subindikator dibandingkan.
+        Rapor {{ t.tahun_lama }} menjadi pembanding; dasar PBD tetap Rapor {{ t.tahun_baru }}.
+      </div>
+      <div class="table-wrap pbd-mt-sm">
+        <table class="table compact kecil pbd-table-rapot pbd-table-tren">
+          <colgroup>
+            <col class="pbd-col-kode">
+            <col class="pbd-col-indikator">
+            <col class="pbd-col-skor">
+            <col class="pbd-col-skor">
+            <col class="pbd-col-selisih">
+            <col class="pbd-col-tren">
+          </colgroup>
+          <thead><tr><th>Kode</th><th>Indikator Utama</th><th class="pbd-right">Skor {{ t.tahun_lama }}</th><th class="pbd-right">Skor {{ t.tahun_baru }}</th><th class="pbd-right">Selisih</th><th>Tren</th></tr></thead>
+          <tbody>
+            {% for i in t.hasil.utama %}
+            <tr>
+              <td class="pbd-mono pbd-wrap">{{ i.kode }}</td>
+              <td class="pbd-wrap"><strong>{{ i.nama }}</strong>{% if i.capaian %}<div class="sub">{{ i.capaian|truncatechars:110 }}</div>{% endif %}</td>
+              <td class="pbd-right pbd-wrap">{{ i.skor_lama_text }}</td>
+              <td class="pbd-right pbd-wrap">{{ i.skor_baru_text }}</td>
+              <td class="pbd-right pbd-wrap"><span class="{{ i.status_class }}">{{ i.delta_text }}</span></td>
+              <td class="pbd-wrap"><span class="badge {{ i.status_badge }}">{{ i.status_label }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="empty">Tidak ada indikator utama yang dapat dibandingkan.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if t.hasil.rincian %}
+      <details class="pbd-detail-html pbd-mt-sm">
+        <summary>Rincian subindikator ({{ t.hasil.rincian|length }}) — diurutkan dari perubahan terbesar</summary>
+        <div class="table-wrap" style="margin-top:8px">
+          <table class="table compact kecil pbd-table-rapot pbd-table-tren">
+            <colgroup>
+              <col class="pbd-col-kode">
+              <col class="pbd-col-indikator">
+              <col class="pbd-col-skor">
+              <col class="pbd-col-skor">
+              <col class="pbd-col-selisih">
+              <col class="pbd-col-tren">
+            </colgroup>
+            <thead><tr><th>Kode</th><th>Subindikator</th><th class="pbd-right">Skor {{ t.tahun_lama }}</th><th class="pbd-right">Skor {{ t.tahun_baru }}</th><th class="pbd-right">Selisih</th><th>Tren</th></tr></thead>
+            <tbody>
+              {% for i in t.hasil.rincian %}
+              <tr>
+                <td class="pbd-mono pbd-wrap">{{ i.kode }}</td>
+                <td class="pbd-wrap">{{ i.nama }}</td>
+                <td class="pbd-right pbd-wrap">{{ i.skor_lama_text }}</td>
+                <td class="pbd-right pbd-wrap">{{ i.skor_baru_text }}</td>
+                <td class="pbd-right pbd-wrap"><span class="{{ i.status_class }}">{{ i.delta_text }}</span></td>
+                <td class="pbd-wrap"><span class="badge {{ i.status_badge }}">{{ i.status_label }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {% endif %}
+      {% else %}
+      <div class="pbd-muted-box pbd-mt-sm">
+        Belum ada Rapor Pendidikan tahun sebelumnya untuk {{ t.satuan.nama }}.
+        Unggah rapor pembanding (mis. tahun {{ t.tahun_baru|add:"-1" }}) agar tren naik/turun/stagnan dapat dihitung.
+        {% if boleh_ubah %}<a href="{% url 'perencanaan:rapor_upload' %}?satuan={{ t.satuan.pk }}">Unggah rapor pembanding</a>.{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="pbd-muted-box">
+      Belum ada Rapor Pendidikan yang diunggah. Unggah Rapor terbaru dan rapor tahun sebelumnya untuk melihat tren indikator.
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
 <div class="grid cols-2">
   <div class="card">
     <div class="card-head">

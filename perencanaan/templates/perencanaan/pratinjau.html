@@ -1,0 +1,192 @@
+{% extends "perencanaan/base.html" %}
+{% load pbd_extras %}
+{% block title %}Pratinjau PDF — {{ dok.judul }}{% endblock %}
+{% block topbar_actions %}
+  <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Kembali ke Dokumen</a>
+  {% if docx %}<a class="btn" href="{% url 'perencanaan:berkas_unduh' docx.pk %}">Unduh Word</a>{% endif %}
+  {% if boleh_ubah %}
+  <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:dokumen_regenerasi' dok.pk %}" onsubmit="return confirm('Buat ulang berkas sebagai versi baru? Versi lama tetap tersimpan.');">
+    {% csrf_token %}
+    <input type="hidden" name="kembali" value="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}">
+    <button class="btn btn-primary" type="submit">Buat Ulang Berkas (Versi Baru)</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block pbd_content %}
+<div class="pbd-hero">
+  <div class="pbd-hero-main">
+    <h2>Pratinjau PDF Sebelum Unduh Word</h2>
+    <p>
+      {{ dok.judul }} · {{ dok.satuan.nama }} (NPSN {{ dok.satuan.npsn }}) · {{ dok.get_jenis_display }}
+      · periode {{ dok.label_tahun }} · Rapor Pendidikan {{ dok.rapor.tahun|default:"-" }}.
+    </p>
+    <div class="pbd-hero-actions">
+      {% if docx %}
+        <span class="badge badge-lg badge-ok">Berkas versi {{ docx.versi }}</span>
+        <span class="badge badge-lg badge-muted">{{ docx.nama_file }}</span>
+        <a class="btn btn-primary" href="{% url 'perencanaan:dokumen_pratinjau_pdf' dok.pk %}?versi={{ docx.versi }}" target="_blank" rel="noopener">Buka PDF di Tab Baru</a>
+        <a class="btn" href="{% url 'perencanaan:berkas_unduh' docx.pk %}">Unduh Word (.docx)</a>
+      {% else %}
+        <span class="badge badge-lg badge-warn">Belum ada berkas Word</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card" style="margin:0">
+    <div class="card-head"><div class="title">Alur Aman</div></div>
+    <div class="card-body">
+      <ol class="pbd-checklist">
+        <li>Periksa PDF di bawah (cover, pengesahan, visi/misi, program, RKAS).</li>
+        <li>Bila ada yang salah, perbaiki data sumber di sistem pada panel di bawah.</li>
+        <li>Klik <strong>Buat Ulang Berkas</strong> agar versi Word &amp; PDF baru memuat perubahan.</li>
+        <li>Unduh Word hanya setelah pratinjau sudah sesuai.</li>
+      </ol>
+      {% if docx %}
+      <div class="pbd-small pbd-mt">
+        Berkas dibuat {{ docx.dibuat_pada|date:"d/m/Y H:i" }} · {{ docx.ukuran|filesizeformat }} · hash {{ docx.hash_file|slice:":10" }}.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if daftar_versi|length > 1 %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Versi Berkas Word</div>
+      <div class="sub">Pratinjau versi arsip juga tersedia; versi lama tidak ditimpa saat membuat ulang berkas.</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="pbd-flex">
+      {% for v in daftar_versi %}
+      <a class="btn btn-sm {% if versi_terpilih == v.versi %}btn-primary{% endif %}" href="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}?versi={{ v.versi }}">
+        Versi {{ v.versi }}{% if v.terbaru %} (Terbaru){% else %} (Arsip){% endif %}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if data_berubah %}
+<div class="note mb-16" style="border-color: var(--warn-border, #f0c36d); background: var(--warn-bg, #fff8e6);">
+  <strong>Data sumber berubah setelah berkas versi {{ docx.versi }} dibuat.</strong>
+  Pratinjau ini masih menampilkan berkas lama. Klik <strong>Buat Ulang Berkas (Versi Baru)</strong> agar perubahan
+  terlihat pada PDF dan Word; versi lama tetap tersimpan sebagai arsip.
+</div>
+{% endif %}
+
+{% if pdf_error %}
+<div class="note mb-16" style="border-color: var(--danger-border); color: var(--danger);">
+  <strong>Pratinjau PDF belum tersedia.</strong> {{ pdf_error }}
+  <div class="pbd-small pbd-mt">
+    Pratinjau dibuat dari berkas .docx memakai Microsoft Word atau LibreOffice di server. Setelah itu coba muat ulang
+    halaman ini. Unduhan Word tetap dapat dilakukan dari tombol di atas.
+  </div>
+</div>
+{% endif %}
+
+{% if pdf_siap and docx %}
+<div class="card">
+  <div class="card-head">
+    <div>
+      <div class="title">Pratinjau PDF — Versi {{ docx.versi }}</div>
+      <div class="sub">PDF dihasilkan otomatis dari berkas Word (font Arial). Periksa isi dokumen sebelum mengunduh Word.</div>
+    </div>
+    <a class="btn btn-sm" href="{% url 'perencanaan:dokumen_pratinjau_pdf' dok.pk %}?versi={{ docx.versi }}" target="_blank" rel="noopener">Buka di Tab Baru</a>
+  </div>
+  <div class="card-body tight">
+    <iframe class="pbd-pdf-frame" src="{% url 'perencanaan:dokumen_pratinjau_pdf' dok.pk %}?versi={{ docx.versi }}" title="Pratinjau PDF {{ dok.judul }} versi {{ docx.versi }}"></iframe>
+    <div class="pbd-preview-foot">
+      Jika PDF tidak tampil di dalam halaman, gunakan tombol <strong>Buka di Tab Baru</strong> atau <strong>Buka PDF di Tab Baru</strong> di atas.
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Periksa &amp; Perbaiki Data Sumber di Sistem</div>
+        <div class="sub">Jangan mengedit berkas Word secara manual. Perbaiki data di sistem agar semua versi berikutnya konsisten.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="pbd-actions pbd-mb">
+        <a class="btn btn-sm" href="{% url 'perencanaan:satuan_ubah' dok.satuan.pk %}?kembali={{ request.path|urlencode }}">Ubah Identitas, Kepala Sekolah, Komite &amp; Dinas</a>
+        <a class="btn btn-sm" href="{% url 'perencanaan:dokumen_detail' dok.pk %}#program">Kelola Kegiatan Program ({{ dok.program.count }})</a>
+        <a class="btn btn-sm" href="{% url 'perencanaan:dokumen_detail' dok.pk %}#anggaran">Kelola Anggaran &amp; Sumber Dana ({{ dok.anggaran.count }})</a>
+        {% if dok.rapor %}<a class="btn btn-sm" href="{% url 'perencanaan:rapor_detail' dok.rapor.pk %}">Lihat Rapor Pendidikan {{ dok.rapor.tahun }}</a>{% endif %}
+      </div>
+
+      {% if boleh_ubah %}
+      <form method="post" action="{% url 'perencanaan:dokumen_pratinjau_visi_misi' dok.pk %}">
+        {% csrf_token %}
+        <div class="field">
+          <label for="pv-visi">Visi sekolah</label>
+          <textarea class="input" id="pv-visi" name="visi" rows="2">{{ dok.satuan.visi }}</textarea>
+        </div>
+        <div class="field">
+          <label for="pv-indikator-visi">Indikator visi <span class="pbd-muted">(satu per baris)</span></label>
+          <textarea class="input" id="pv-indikator-visi" name="indikator_visi" rows="2">{{ dok.satuan.indikator_visi }}</textarea>
+        </div>
+        <div class="field">
+          <label for="pv-misi">Misi sekolah <span class="pbd-muted">(satu per baris)</span></label>
+          <textarea class="input" id="pv-misi" name="misi" rows="3">{{ dok.satuan.misi }}</textarea>
+        </div>
+        <div class="field">
+          <label for="pv-tujuan">Tujuan sekolah <span class="pbd-muted">(satu per baris)</span></label>
+          <textarea class="input" id="pv-tujuan" name="tujuan" rows="3">{{ dok.satuan.tujuan }}</textarea>
+        </div>
+        <div class="pbd-flex pbd-mt">
+          <button class="btn btn-primary" type="submit">Simpan Visi, Misi &amp; Tujuan</button>
+        </div>
+        <div class="pbd-small pbd-muted pbd-mt">
+          Tersimpan di data Satuan Pendidikan (sama dengan halaman Ubah Identitas). Setelah menyimpan, buat ulang berkas
+          agar perubahan tampil pada pratinjau PDF dan Word.
+        </div>
+      </form>
+      {% else %}
+      <div class="note">Hanya Admin/Bendahara yang dapat memperbaiki data. Nilai visi, misi, dan tujuan saat ini:</div>
+      <div class="pbd-kv-grid pbd-mt">
+        <div class="pbd-kv-box"><div class="k">Visi</div><div class="v" style="font-size:13px;font-weight:500">{{ dok.satuan.visi|default:"-"|linebreaksbr }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Misi</div><div class="v" style="font-size:13px;font-weight:500">{{ dok.satuan.misi|default:"-"|linebreaksbr }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Tujuan</div><div class="v" style="font-size:13px;font-weight:500">{{ dok.satuan.tujuan|default:"-"|linebreaksbr }}</div></div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">Ringkasan Data Dokumen</div>
+        <div class="sub">Data yang dipakai pada cover, pengesahan, kata pengantar, dan BAB II Profil Sekolah.</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="pbd-kv-grid">
+        <div class="pbd-kv-box"><div class="k">Satuan Pendidikan</div><div class="v">{{ dok.satuan.nama }}</div><div class="pbd-small pbd-muted">NPSN {{ dok.satuan.npsn }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Kepala Sekolah</div><div class="v">{{ dok.satuan.nama_kepala|default:"Belum diisi" }}</div><div class="pbd-small pbd-muted">NIP {{ dok.satuan.nip_kepala|default:"-" }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Komite Sekolah</div><div class="v">{{ dok.satuan.nama_komite|default:"Belum diisi" }}</div><div class="pbd-small pbd-muted">NIP/NIK {{ dok.satuan.nip_komite|default:"-" }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Tempat &amp; Tanggal TTD</div><div class="v">{{ dok.satuan.tempat_ttd|default:"-" }}</div><div class="pbd-small pbd-muted">{{ dok.satuan.tanggal_ttd|date:"d/m/Y"|default:"Belum diisi" }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Dinas Induk</div><div class="v" style="font-size:13px">{{ dok.satuan.dinas_induk|default:"-" }}</div><div class="pbd-small pbd-muted">{{ dok.satuan.nama_kabupaten_dinas|default:dok.satuan.kabupaten|default:"-" }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Pagu Dana BOS/BOSP</div><div class="v">{{ dok.satuan.dana_bos|rupiah }}</div><div class="pbd-small pbd-muted">Guru {{ dok.satuan.total_guru }} · Tendik {{ dok.satuan.total_tendik }} · Siswa {{ dok.satuan.jumlah_siswa }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Program &amp; Anggaran</div><div class="v">{{ dok.program.count }} kegiatan</div><div class="pbd-small pbd-muted">{{ dok.anggaran.count }} baris · total {{ dok.total_estimasi|rupiah }}</div></div>
+        <div class="pbd-kv-box"><div class="k">Rapor Acuan</div><div class="v">Rapor {{ dok.rapor.tahun|default:"-" }}</div><div class="pbd-small pbd-muted">{{ dok.get_mode_analisis_display }}</div></div>
+      </div>
+      <div class="pbd-muted-box pbd-mt">
+        <strong>Visi saat ini:</strong> {{ dok.satuan.visi|default:"Belum diisi"|linebreaksbr }}
+        <div class="pbd-mt-sm">
+          <strong>Misi:</strong> {{ jumlah_misi }} butir ·
+          <strong>Indikator visi:</strong> {{ jumlah_indikator_visi }} butir ·
+          <strong>Tujuan:</strong> {{ jumlah_tujuan }} butir
+        </div>
+      </div>
+      {% if dok.catatan %}<div class="pbd-muted-box pbd-mt"><strong>Catatan penyusun:</strong> {{ dok.catatan }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -38,6 +38,14 @@
   </div>
 </div>
 
+{% if adalah_pembanding %}
+<div class="note pbd-mb">
+  Rapor tahun <strong>{{ rapor.tahun }}</strong> ini lebih lama dari rapor terbaru satuan pendidikan ini.
+  Rapor ini tetap tersimpan sebagai <strong>pembanding tren</strong> (naik/turun/stagnan) dan tidak dipakai otomatis
+  untuk menyusun PBD. PBD memakai rapor terbaru.
+</div>
+{% endif %}
+
 <div class="card">
   <div class="card-head">
     <div>
@@ -47,21 +55,31 @@
   </div>
   <div class="card-body tight">
     <div class="table-wrap">
-      <table class="table compact">
+      <table class="table compact pbd-table-rapot pbd-table-utama">
+        <colgroup>
+          <col class="pbd-col-kode">
+          <col class="pbd-col-indikator">
+          <col class="pbd-col-capaian">
+          <col class="pbd-col-kategori">
+          <col class="pbd-col-skor">
+          <col class="pbd-col-ubah">
+          <col class="pbd-col-peringkat">
+          <col class="pbd-col-peringkat">
+        </colgroup>
         <thead>
           <tr><th>Kode</th><th>Indikator</th><th>Capaian</th><th>Kategori</th><th>Skor</th><th>Perubahan</th><th>Peringkat Kab/Kota</th><th>Peringkat Nasional</th></tr>
         </thead>
         <tbody>
           {% for i in utama %}
           <tr>
-            <td class="pbd-mono">{{ i.kode }}</td>
-            <td><strong>{{ i.nama }}</strong>{% if i.deskripsi %}<div class="sub">{{ i.deskripsi|truncatechars:140 }}</div>{% endif %}</td>
-            <td>{{ i.capaian|default:"-" }}</td>
-            <td><span class="badge {% if i.kategori_capaian == 'Baik' or i.kategori_capaian == 'Sangat Baik' %}badge-ok{% elif i.kategori_capaian == 'Sedang' %}badge-warn{% elif i.kategori_capaian == 'Kurang' %}badge-danger{% else %}badge-muted{% endif %}">{{ i.kategori_capaian|default:"-" }}</span></td>
-            <td class="pbd-nowrap">{{ i.skor_text|default:"-" }}</td>
-            <td class="pbd-nowrap"><span class="{{ i.arah_perubahan|tipe_naik }}">{{ i.perubahan_text|default:"-" }}</span></td>
-            <td>{{ i.peringkat_kab|default:"-" }}</td>
-            <td>{{ i.peringkat_nasional|default:"-" }}</td>
+            <td class="pbd-mono pbd-wrap">{{ i.kode }}</td>
+            <td class="pbd-wrap"><strong>{{ i.nama }}</strong>{% if i.deskripsi %}<div class="sub">{{ i.deskripsi|truncatechars:140 }}</div>{% endif %}</td>
+            <td class="pbd-wrap">{{ i.capaian|default:"-" }}</td>
+            <td class="pbd-wrap"><span class="badge {% if i.kategori_capaian == 'Baik' or i.kategori_capaian == 'Sangat Baik' %}badge-ok{% elif i.kategori_capaian == 'Sedang' %}badge-warn{% elif i.kategori_capaian == 'Kurang' %}badge-danger{% else %}badge-muted{% endif %}">{{ i.kategori_capaian|default:"-" }}</span></td>
+            <td class="pbd-wrap" title="{{ i.skor_text }}">{{ i.skor_text|default:"-" }}</td>
+            <td class="pbd-wrap" title="{{ i.perubahan_text }}"><span class="{{ i.arah_perubahan|tipe_naik }}">{{ i.perubahan_text|default:"-" }}</span></td>
+            <td class="pbd-wrap">{{ i.peringkat_kab|default:"-" }}</td>
+            <td class="pbd-wrap">{{ i.peringkat_nasional|default:"-" }}</td>
           </tr>
           {% empty %}
           <tr><td colspan="8" class="empty">Tidak ada indikator utama terbaca.</td></tr>
@@ -126,16 +144,23 @@
     </div>
     <div class="card-body tight">
       <div class="table-wrap">
-        <table class="table compact">
+        <table class="table compact pbd-table-rapot pbd-table-sub">
+          <colgroup>
+            <col class="pbd-col-kode">
+            <col class="pbd-col-indikator">
+            <col class="pbd-col-kategori">
+            <col class="pbd-col-skor">
+            <col class="pbd-col-ubah">
+          </colgroup>
           <thead><tr><th>Kode</th><th>Subindikator</th><th>Kategori</th><th>Skor</th><th>Perubahan</th></tr></thead>
           <tbody>
             {% for i in sub_terendah %}
             <tr>
-              <td class="pbd-mono">{{ i.kode }}</td>
-              <td>{{ i.nama }}</td>
-              <td><span class="badge {% if i.kategori_capaian == 'Kurang' %}badge-danger{% elif i.kategori_capaian == 'Sedang' %}badge-warn{% else %}badge-ok{% endif %}">{{ i.kategori_capaian|default:"-" }}</span></td>
-              <td class="pbd-nowrap">{{ i.skor_text|default:"-" }}</td>
-              <td class="pbd-nowrap"><span class="{{ i.arah_perubahan|tipe_naik }}">{{ i.perubahan_text|default:"-" }}</span></td>
+              <td class="pbd-mono pbd-wrap">{{ i.kode }}</td>
+              <td class="pbd-wrap">{{ i.nama }}</td>
+              <td class="pbd-wrap"><span class="badge {% if i.kategori_capaian == 'Kurang' %}badge-danger{% elif i.kategori_capaian == 'Sedang' %}badge-warn{% else %}badge-ok{% endif %}">{{ i.kategori_capaian|default:"-" }}</span></td>
+              <td class="pbd-wrap" title="{{ i.skor_text }}">{{ i.skor_text|default:"-" }}</td>
+              <td class="pbd-wrap" title="{{ i.perubahan_text }}"><span class="{{ i.arah_perubahan|tipe_naik }}">{{ i.perubahan_text|default:"-" }}</span></td>
             </tr>
             {% empty %}
             <tr><td colspan="5" class="empty">Tidak ada subindikator terbaca.</td></tr>

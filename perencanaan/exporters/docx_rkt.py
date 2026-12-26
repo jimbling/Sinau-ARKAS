@@ -14,6 +14,7 @@ from .docx_common import (
     halaman_cover,
     kata_pengantar,
     lembar_pengesahan,
+    paksa_font_dokumen,
     paragraf,
     paragraf_multibaris,
     rupiah,
@@ -255,6 +256,7 @@ def bangun_docx_rkt(dok: DokumenPerencanaan) -> bytes:
 
     import io
 
+    paksa_font_dokumen(doc)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

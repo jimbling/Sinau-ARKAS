@@ -17,6 +17,7 @@ from .docx_common import (
     halaman_cover,
     kata_pengantar,
     lembar_pengesahan,
+    paksa_font_dokumen,
     paragraf,
     paragraf_multibaris,
     rupiah,
@@ -287,6 +288,7 @@ def bangun_docx_rkjm(dok) -> bytes:
             size=7.5,
         )
 
+    paksa_font_dokumen(doc)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

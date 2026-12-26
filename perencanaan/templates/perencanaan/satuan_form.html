@@ -1,11 +1,12 @@
 {% extends "perencanaan/base.html" %}
 {% block title %}{{ judul }}{% endblock %}
 {% block topbar_actions %}
-  <a class="btn" href="{% if obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Kembali</a>
+  <a class="btn" href="{% if kembali %}{{ kembali }}{% elif obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Kembali</a>
 {% endblock %}
 {% block pbd_content %}
 <form method="post" novalidate>
   {% csrf_token %}
+  {% if kembali %}<input type="hidden" name="kembali" value="{{ kembali }}">{% endif %}
   {% if form.non_field_errors %}
     <div class="note mb-16" style="border-color: var(--danger-border); color: var(--danger);">{{ form.non_field_errors }}</div>
   {% endif %}
@@ -59,7 +60,7 @@
       {% if boleh_ubah %}
         <div class="pbd-flex pbd-mt">
           <button class="btn btn-primary" type="submit">Simpan Identitas</button>
-          <a class="btn" href="{% if obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Batal</a>
+          <a class="btn" href="{% if kembali %}{{ kembali }}{% elif obj %}{% url 'perencanaan:satuan_detail' obj.pk %}{% else %}{% url 'perencanaan:satuan_list' %}{% endif %}">Batal</a>
         </div>
       {% else %}
         <div class="note">Hanya Admin/Bendahara yang dapat mengubah identitas satuan pendidikan.</div>

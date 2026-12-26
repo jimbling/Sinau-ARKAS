@@ -28,7 +28,13 @@
           {% for r in daftar %}
           <tr>
             <td><a href="{% url 'perencanaan:rapor_detail' r.pk %}"><strong>{{ r.satuan.nama }}</strong></a><div class="sub">{{ r.satuan.npsn }}</div></td>
-            <td><strong>{{ r.tahun }}</strong></td>
+            <td>
+              <strong>{{ r.tahun }}</strong>
+              <div style="margin-top:4px">
+                {% if r.adalah_terbaru %}<span class="badge badge-ok">Terbaru</span>
+                {% else %}<span class="badge badge-info">Pembanding tren</span>{% endif %}
+              </div>
+            </td>
             <td class="pbd-right">{{ r.ringkasan.jumlah_indikator|default:r.indikator.count }}</td>
             <td class="pbd-right">{{ r.ringkasan.jumlah_indikator_prioritas|default:"-" }}</td>
             <td class="pbd-right">{{ r.ringkasan.jumlah_prioritas|default:"-" }}</td>
