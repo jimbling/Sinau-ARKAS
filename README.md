@@ -13,10 +13,21 @@ Aplikasi web lokal untuk satu sekolah yang menjembatani data **ARKAS** (dibaca *
 - **Cetak BEND26** (F4/Folio portrait 216×330 mm, 2 slip transaksi per halaman — atas & bawah) lewat pratinjau cetak browser atau PDF otomatis (Edge/Chrome via Playwright).
 - **Rekonsiliasi** (menu **Anggaran**): Form Rekapitulasi BOS, BA Rekonsiliasi, dan BAP Pemeriksaan Kas + Register untuk bulanan maupun **Rekonsiliasi Akhir Tahun**, semuanya F4 216×330 mm dengan pratinjau PDF di halaman, data otomatis dari BKU/transaksi, serta penyesuaian manual per periode (lihat §7a).
 - **Akun & hak akses**: akun pertama dibuat lewat wizard persiapan awal (`/mulai/`) pada aplikasi terpaket, atau `manage.py buat_pengguna` pada instalasi source; selanjutnya Administrator dapat menambah, mengubah, menonaktifkan akun, dan mereset kata sandi lewat menu **Kelola Akun** (`/akun/kelola/`), sedangkan setiap pengguna dapat mengganti nama, email, dan kata sandi sendiri di **Akun Saya** (`/akun/`).
+- **Perencanaan (PBD)**: unggah Rapor Pendidikan, analisa otomatis indikator/prioritas, lalu generate **RKT/RKAS & RKJM** dalam format Word dan PDF pratinjau, dengan penyesuaian manual program, anggaran, dan sumber pembiayaan.
 
 > **Aturan mutlak:** folder `C:\Program Files\ARKAS` dan database `%APPDATA%\Arkas\arkas.db` **tidak pernah ditulis**. Aplikasi hanya menyalin file DB ke `snapshots\` sementara, membukanya read-only di salinan, lalu menghapus salinan tersebut.
 
 > **Disclaimer:** ARKAS Bridge adalah **alat bantu independen** — seperti lembar kerja/Excel manual yang diotomatiskan menjadi web app lokal — untuk membantu penatausahaan keuangan sekolah. Aplikasi ini **bukan aplikasi resmi** Kemendikdasmen/Kemendikbudristek, bukan bagian dari ARKAS, dan **tidak berafiliasi dengan atau didukung oleh** pengembang/pemilik ARKAS. ARKAS tetap menjadi aplikasi dan sumber resmi untuk penganggaran serta pelaporan BOSP. ARKAS Bridge hanya membaca salinan `arkas.db` secara read-only dan tidak mengubah aplikasi maupun database ARKAS.
+
+---
+
+## Perencanaan (PBD): RKT/RKAS & RKJM dari Rapor Pendidikan
+
+Modul **Perencanaan (PBD)** memungkinkan sekolah mengunggah **Rapor Pendidikan** (`.xlsx`) per satuan pendidikan. Identitas sekolah, visi, misi, dan data profil cukup disimpan sekali, lalu dipakai ulang untuk penyusunan dokumen pada tahun berikutnya.
+
+Sistem menganalisis indikator, prioritas, akar masalah, dan tren antar tahun secara otomatis, kemudian menyusun **RKT/RKAS** serta **RKJM** lengkap dengan penanda sumber pembiayaan (BOS, Non-BOS, atau belum ditentukan). Proses analisis berjalan deterministik secara offline; AI hanya opsional untuk memperkaya narasi.
+
+Hasilnya dapat ditinjau melalui **pratinjau PDF** sebelum mengunduh Word, lalu diunduh dalam format **Word, PDF, dan Excel**. Program, anggaran, sumber dana, serta visi/misi dapat disesuaikan manual di sistem; setiap perubahan disimpan berversi dan dapat dievaluasi. Panduan lengkap ada di [`docs/PERENCANAAN_PBD.md`](docs/PERENCANAAN_PBD.md).
 
 ---
 
