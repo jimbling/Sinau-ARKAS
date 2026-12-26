@@ -228,6 +228,22 @@
   color: var(--muted);
 }
 
+/* Blok versi berkas: warna lembut yang berbeda (arsip coklat soft, terbaru hijau soft) */
+.pbd-berkas-grup {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 12px 14px 14px;
+  background: var(--surface);
+  margin-bottom: 14px;
+}
+.pbd-berkas-grup .pbd-flex-between { margin-bottom: 8px; }
+.pbd-grup-arsip { background: #fbf1e4; }
+.pbd-grup-arsip .pbd-flex-between strong { color: #8a5a2b; }
+.pbd-grup-arsip .badge { background: #f3e3cf; color: #8a5a2b; border-color: #e2cda9; }
+.pbd-grup-terbaru { background: #eef9f0; }
+.pbd-grup-terbaru .pbd-flex-between strong { color: #1d7a43; }
+.pbd-grup-terbaru .badge { background: #d9f2e3; color: #1d7a43; border-color: #b9e5cd; }
+
 /* Berkas tersimpan (detail dokumen): daftar ringkas tanpa scroll samping.
    Nama berkas dipotong satu baris (tooltip title menampilkan nama penuh),
    tombol Pratinjau/Unduh selalu utuh terlihat di sisi kanan. */

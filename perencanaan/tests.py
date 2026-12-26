@@ -413,6 +413,7 @@ class PratinjauPdfTests(PerencanaanTestBase):
         # nama berkas penuh tersedia lewat tooltip, tombol aksi tetap utuh.
         berkas_docx = self.dok.berkas.filter(jenis="RKT_RKAS_DOCX").first()
         self.assertContains(resp, "pbd-berkas-row")
+        self.assertContains(resp, "pbd-grup-terbaru")
         self.assertContains(resp, f'title="{berkas_docx.nama_file}"')
         self.assertContains(resp, "Pratinjau PDF")
         self.assertNotContains(resp, "<th>Nama Berkas</th>")

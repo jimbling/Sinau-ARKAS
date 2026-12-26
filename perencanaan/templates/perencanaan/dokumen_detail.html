@@ -149,7 +149,7 @@
     </div>
     <div class="card-body">
       {% for grup in berkas_versi %}
-      <div class="pbd-mb">
+      <div class="pbd-berkas-grup {% if grup.terbaru %}pbd-grup-terbaru{% else %}pbd-grup-arsip{% endif %}">
         <div class="pbd-flex-between">
           <strong>Versi {{ grup.versi }}</strong>
           {% if grup.terbaru %}<span class="badge badge-ok">Terbaru</span>{% else %}<span class="badge badge-muted">Arsip</span>{% endif %}
