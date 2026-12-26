@@ -409,6 +409,13 @@ class PratinjauPdfTests(PerencanaanTestBase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Pratinjau PDF Sebelum Unduh Word")
         self.assertContains(resp, url_pratinjau)
+        # Berkas versi tampil sebagai daftar tanpa tabel scroll samping:
+        # nama berkas penuh tersedia lewat tooltip, tombol aksi tetap utuh.
+        berkas_docx = self.dok.berkas.filter(jenis="RKT_RKAS_DOCX").first()
+        self.assertContains(resp, "pbd-berkas-row")
+        self.assertContains(resp, f'title="{berkas_docx.nama_file}"')
+        self.assertContains(resp, "Pratinjau PDF")
+        self.assertNotContains(resp, "<th>Nama Berkas</th>")
 
         target = "perencanaan.services.pdf_pratinjau._konversi_docx_ke_pdf"
         with patch(target, side_effect=self._tulis_pdf_palsu) as konversi:

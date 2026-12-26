@@ -154,28 +154,21 @@
           <strong>Versi {{ grup.versi }}</strong>
           {% if grup.terbaru %}<span class="badge badge-ok">Terbaru</span>{% else %}<span class="badge badge-muted">Arsip</span>{% endif %}
         </div>
-        <div class="table-wrap" style="margin-top:6px">
-          <table class="table compact">
-            <thead><tr><th>Jenis</th><th>Nama Berkas</th><th class="pbd-right">Ukuran</th><th>Dibuat</th><th></th></tr></thead>
-            <tbody>
-              {% for f in grup.files %}
-              <tr>
-                <td><span class="badge badge-muted">{{ f.get_jenis_display }}</span></td>
-                <td class="pbd-mono">{{ f.nama_file }}</td>
-                <td class="pbd-right pbd-nowrap">{{ f.ukuran|filesizeformat }}</td>
-                <td class="pbd-nowrap">{{ f.dibuat_pada|date:"d/m/Y H:i" }}</td>
-                <td>
-                  <div class="pbd-actions">
-                    {% if f.jenis == "RKT_RKAS_DOCX" or f.jenis == "RKJM_DOCX" %}
-                    <a class="btn btn-xs" href="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}?versi={{ f.versi }}">Pratinjau PDF</a>
-                    {% endif %}
-                    <a class="btn btn-xs btn-primary" href="{% url 'perencanaan:berkas_unduh' f.pk %}">Unduh</a>
-                  </div>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="pbd-berkas-list">
+          {% for f in grup.files %}
+          <div class="pbd-berkas-row">
+            <div class="pbd-berkas-info">
+              <span class="pbd-berkas-nama pbd-mono" title="{{ f.nama_file }}" aria-label="Nama berkas: {{ f.nama_file }}">{{ f.nama_file }}</span>
+              <span class="pbd-berkas-meta">{{ f.get_jenis_display }} · {{ f.ukuran|filesizeformat }} · {{ f.dibuat_pada|date:"d/m/Y H:i" }}</span>
+            </div>
+            <div class="pbd-berkas-actions">
+              {% if f.jenis == "RKT_RKAS_DOCX" or f.jenis == "RKJM_DOCX" %}
+              <a class="btn btn-xs" href="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}?versi={{ f.versi }}" title="Lihat pratinjau PDF versi {{ f.versi }}">Pratinjau PDF</a>
+              {% endif %}
+              <a class="btn btn-xs btn-primary" href="{% url 'perencanaan:berkas_unduh' f.pk %}" title="Unduh {{ f.nama_file }}">Unduh</a>
+            </div>
+          </div>
+          {% endfor %}
         </div>
       </div>
       {% empty %}
