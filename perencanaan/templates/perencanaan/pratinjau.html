@@ -5,11 +5,7 @@
   <a class="btn" href="{% url 'perencanaan:dokumen_detail' dok.pk %}">Kembali ke Dokumen</a>
   {% if docx %}<a class="btn" href="{% url 'perencanaan:berkas_unduh' docx.pk %}">Unduh Word</a>{% endif %}
   {% if boleh_ubah %}
-  <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:dokumen_regenerasi' dok.pk %}" onsubmit="return confirm('Buat ulang berkas sebagai versi baru? Versi lama tetap tersimpan.');">
-    {% csrf_token %}
-    <input type="hidden" name="kembali" value="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}">
-    <button class="btn btn-primary" type="submit">Buat Ulang Berkas (Versi Baru)</button>
-  </form>
+  <button class="btn btn-primary" type="button" data-buka-modal="pbd-modal-regenerasi">Buat Ulang Berkas (Versi Baru)</button>
   {% endif %}
 {% endblock %}
 {% block pbd_content %}
@@ -189,4 +185,66 @@
     </div>
   </div>
 </div>
+
+<!-- Modal Konfirmasi Regenerasi Berkas -->
+<div class="pbd-modal-overlay" id="pbd-modal-regenerasi" style="display:none;">
+  <div class="pbd-modal" role="dialog" aria-modal="true" aria-labelledby="pbd-modal-regenerasi-title">
+    <div class="pbd-modal-head">
+      <h2 id="pbd-modal-regenerasi-title" class="pbd-modal-title">Konfirmasi Regenerasi Berkas</h2>
+      <button class="pbd-modal-close" type="button" data-close-modal="pbd-modal-regenerasi" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="pbd-modal-body">
+      <p>Apakah Anda yakin ingin membuat ulang berkas dokumen sebagai versi baru?</p>
+      <ul class="pbd-modal-list">
+        <li>Versi saat ini <strong>versi {{ docx.versi|default:"1" }}</strong> tetap tersimpan sebagai arsip.</li>
+        <li>Akan dibuat <strong>versi baru</strong> (versi {{ docx.versi|default:"1" }} bertambah 1) yang mengganti pratinjau PDF dan Word di halaman ini.</li>
+      </ul>
+      <p class="pbd-modal-small">Versi lama tidak ditimpa dan tetap dapat diunduh.</p>
+    </div>
+    <div class="pbd-modal-actions">
+      <button class="btn pbd-modal-btn batal" type="button" data-close-modal="pbd-modal-regenerasi">Batal</button>
+      <form class="pbd-inline-form" method="post" action="{% url 'perencanaan:dokumen_regenerasi' dok.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="kembali" value="{% url 'perencanaan:dokumen_pratinjau' dok.pk %}">
+        <button class="btn btn-primary" type="submit">Ya, Buat Versi Baru</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var openEls = document.querySelectorAll('[data-buka-modal]');
+    var closeEls = document.querySelectorAll('[data-close-modal]');
+    var overlays = document.querySelectorAll('.pbd-modal-overlay');
+
+    openEls.forEach(function (el) {
+      el.addEventListener('click', function () {
+        var id = el.getAttribute('data-buka-modal');
+        var modal = document.getElementById(id);
+        if (modal) modal.style.display = 'flex';
+      });
+    });
+
+    closeEls.forEach(function (el) {
+      el.addEventListener('click', function () {
+        el.closest('.pbd-modal-overlay').style.display = 'none';
+      });
+    });
+
+    overlays.forEach(function (overlay) {
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) overlay.style.display = 'none';
+      });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        overlays.forEach(function (overlay) { overlay.style.display = 'none'; });
+      }
+    });
+  })();
+</script>
 {% endblock %}

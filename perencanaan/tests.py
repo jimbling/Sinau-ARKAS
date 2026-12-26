@@ -422,6 +422,11 @@ class PratinjauPdfTests(PerencanaanTestBase):
         with patch(target, side_effect=self._tulis_pdf_palsu) as konversi:
             resp = self.client.get(url_pratinjau)
             self.assertEqual(resp.status_code, 200)
+            # Konfirmasi Buat Ulang Berkas memakai modal (bukan confirm() bawaan browser).
+            self.assertContains(resp, "pbd-modal-regenerasi")
+            self.assertContains(resp, 'data-buka-modal="pbd-modal-regenerasi"')
+            self.assertContains(resp, "Ya, Buat Versi Baru")
+            self.assertNotContains(resp, "confirm(")
             self.assertContains(resp, "pbd-pdf-frame")
             self.assertContains(resp, "Periksa &amp; Perbaiki Data Sumber")
             self.assertContains(resp, "Simpan Visi, Misi")
