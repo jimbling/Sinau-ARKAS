@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 NAMA_APP = "ARKAS Bridge"
-VERSI_APP = "1.0.0"
+VERSI_APP = "1.1.0"
 
 # Port web utama yang mudah diingat dan jarang dipakai aplikasi lain.
 PORT_WEB_UTAMA = 2667

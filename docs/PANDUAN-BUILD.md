@@ -57,7 +57,7 @@ Perkiraan hasil build:
 
 ## 4. Rilis lewat GitHub
 
-1. Ubah nomor versi di `VERSION` (dan `launcher.py` / `APP_VERSION` bila perlu).
+1. Ubah nomor versi di `VERSION`, `launcher.py` (`APP_VERSION`), `bridge/runtime_config.py` (`VERSI_APP`), dan `installer/arkas_bridge.iss` (`MyAppVersion`).
 2. Siapkan catatan rilis dengan menyalin `docs/rilis/TEMPLATE.md` menjadi `docs/rilis/vX.Y.Z.md` (mis. `docs/rilis/v1.0.1.md`) lalu isi ringkasan perubahan + checksum rilis. Bila file tag tidak ada, workflow memakai `TEMPLATE.md`.
 3. Commit, lalu buat dan dorong tag:
    ```powershell

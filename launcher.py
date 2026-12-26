@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 APP_NAME = "ARKAS Bridge"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 MUTEX_NAME = "Local\\ARKASBridge_SingleInstance_v1"
 CREATE_NO_WINDOW = 0x08000000
 
