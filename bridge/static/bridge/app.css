@@ -975,6 +975,7 @@ details.diff pre { background: var(--surface-2); border: 1px solid var(--line); 
   transition: opacity .3s ease;
 }
 .rekon-loading.rekon-loading-siap { opacity: 0; pointer-events: none; }
+.rekon-loading[hidden] { display: none; }
 .rekon-loading-sheet {
   width: min(100%, 420px); max-height: 78%; aspect-ratio: 216 / 330; max-width: 100%;
   background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px;

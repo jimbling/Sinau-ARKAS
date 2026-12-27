@@ -201,18 +201,25 @@
   var frame = document.querySelector('.rekon-preview-frame');
   var overlay = document.getElementById('rekon-pdf-loading');
   if (frame && overlay) {
+    var mulai = Date.now();
+    var selesai = false;
+    var pengaman = null;
     function sembunyikanLoading() {
-      overlay.classList.add('rekon-loading-siap');
-      overlay.setAttribute('aria-busy', 'false');
-      window.setTimeout(function () { overlay.hidden = true; }, 350);
+      if (selesai) return;
+      selesai = true;
+      if (pengaman) window.clearTimeout(pengaman);
+      // Tampilkan minimal ~450 ms agar skeleton sempat terlihat, bukan sekadar berkedip.
+      var sisa = Math.max(0, 450 - (Date.now() - mulai));
+      window.setTimeout(function () {
+        overlay.classList.add('rekon-loading-siap');
+        overlay.setAttribute('aria-busy', 'false');
+        window.setTimeout(function () { overlay.hidden = true; }, 350);
+      }, sisa);
     }
     frame.addEventListener('load', sembunyikanLoading);
-    // Bila PDF sudah terlanjur selesai sebelum script berjalan:
-    try {
-      if (frame.contentWindow && frame.contentWindow.document && frame.contentWindow.document.readyState === 'complete') {
-        sembunyikanLoading();
-      }
-    } catch (e) { /* plugin PDF: abaikan, event load tetap menangani */ }
+    frame.addEventListener('error', sembunyikanLoading);
+    // Pengaman: bila viewer PDF tidak memicu load (mis. plugin diblokir), jangan biarkan skeleton menggantung.
+    pengaman = window.setTimeout(sembunyikanLoading, 15000);
   }
 
   var dialog = document.getElementById('peringatan-hapus-rekon');
