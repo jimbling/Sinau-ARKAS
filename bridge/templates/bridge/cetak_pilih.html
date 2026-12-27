@@ -135,6 +135,24 @@
   </div>
 </dialog>
 {% endif %}
+
+<dialog id="peringatan-cetak" class="modal" aria-labelledby="peringatan-cetak-judul" aria-describedby="peringatan-cetak-isi">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="title" id="peringatan-cetak-judul">Belum ada transaksi dipilih</div>
+        <div class="sub" id="peringatan-cetak-sub"></div>
+      </div>
+      <button class="modal-x" type="button" data-tutup-peringatan-cetak aria-label="Tutup peringatan">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="note note-warn" id="peringatan-cetak-isi">Pilih minimal satu transaksi untuk dicetak.</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" type="button" data-tutup-peringatan-cetak>Mengerti</button>
+    </div>
+  </div>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -173,10 +191,60 @@
       if (event.target === dialog && typeof dialog.close === 'function') dialog.close();
     });
   }
+  var dialogCetak = document.getElementById('peringatan-cetak');
+  var judulCetak = document.getElementById('peringatan-cetak-judul');
+  var subCetak = document.getElementById('peringatan-cetak-sub');
+  var isiCetak = document.getElementById('peringatan-cetak-isi');
+  function tampilPeringatanCetak(judul, isi, sub) {
+    if (!dialogCetak) return;
+    judulCetak.textContent = judul;
+    isiCetak.textContent = isi;
+    if (sub) {
+      subCetak.textContent = sub;
+      subCetak.style.display = '';
+    } else {
+      subCetak.textContent = '';
+      subCetak.style.display = 'none';
+    }
+    if (typeof dialogCetak.showModal === 'function') dialogCetak.showModal();
+    else dialogCetak.setAttribute('open', 'open');
+  }
+  if (dialogCetak) {
+    dialogCetak.querySelectorAll('[data-tutup-peringatan-cetak]').forEach(function (tombol) {
+      tombol.addEventListener('click', function () {
+        if (typeof dialogCetak.close === 'function') dialogCetak.close();
+        else dialogCetak.removeAttribute('open');
+      });
+    });
+    dialogCetak.addEventListener('click', function (event) {
+      if (event.target === dialogCetak && typeof dialogCetak.close === 'function') dialogCetak.close();
+    });
+  }
   document.getElementById('form-cetak').addEventListener('submit', function (e) {
     var n = kotak.filter(function (k) { return k.checked; }).length;
-    if (n === 0) { e.preventDefault(); alert('Pilih minimal satu transaksi untuk dicetak.'); }
-    else if (n > 120) { e.preventDefault(); alert('Maksimal 120 transaksi per sekali cetak.'); }
+    if (n === 0) {
+      e.preventDefault();
+      if (kotak.length === 0) {
+        tampilPeringatanCetak(
+          'Belum ada transaksi tersedia',
+          'Tidak ada transaksi BPU terpetakan untuk filter ini. Ubah filter tahun, sumber dana, bulan, kelompok, atau kata kunci terlebih dahulu.',
+          ''
+        );
+      } else {
+        tampilPeringatanCetak(
+          'Belum ada transaksi dipilih',
+          'Pilih minimal satu transaksi untuk dicetak. Centang kotak di kolom paling kiri pada transaksi yang ingin dicetak, atau gunakan Pilih semua.',
+          kotak.length + ' transaksi tersedia'
+        );
+      }
+    } else if (n > 120) {
+      e.preventDefault();
+      tampilPeringatanCetak(
+        'Melebihi batas transaksi',
+        'Maksimal 120 transaksi per sekali cetak. Kurangi pilihan transaksi atau gunakan filter tahun/bulan untuk membagi cetakan menjadi beberapa kali.',
+        n + ' transaksi dipilih'
+      );
+    }
   });
   perbarui();
 })();
