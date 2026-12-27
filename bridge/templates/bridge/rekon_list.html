@@ -99,9 +99,9 @@
                 <a class="btn btn-sm btn-primary" href="{% url 'bridge:rekon_detail' r.pk %}">Pratinjau</a>
                 {% if boleh_ubah %}
                 <a class="btn btn-sm" href="{% url 'bridge:rekon_ubah' r.pk %}">Ubah</a>
-                <form method="post" action="{% url 'bridge:rekon_hapus' r.pk %}" onsubmit="return confirm('Hapus periode rekonsiliasi ini? Tindakan tidak dapat dibatalkan.');" style="margin:0">
+                <form method="post" action="{% url 'bridge:rekon_hapus' r.pk %}" style="margin:0">
                   {% csrf_token %}
-                  <button class="btn btn-sm btn-danger" type="submit">Hapus</button>
+                  <button class="btn btn-sm btn-danger tombol-hapus-rekon" type="button" data-label="{{ r.label_periode }} ({{ r.get_tipe_display }})">Hapus</button>
                 </form>
                 {% endif %}
               </div>
@@ -127,4 +127,58 @@
   <strong>Alur:</strong> buat periode &rarr; periksa pratinjau PDF (Form Rekapitulasi, BA Rekonsiliasi, BAP Pemeriksaan Kas) &rarr; bila perlu, isi penyesuaian manual di menu Ubah &rarr; unduh/cetak PDF ukuran F4 (216 &times; 330 mm).
   Dokumen tahunan memakai data Januari&ndash;Desember untuk <strong>Rekonsiliasi Akhir Tahun</strong>.
 </div>
+
+<dialog id="peringatan-hapus-rekon" class="modal" aria-labelledby="peringatan-hapus-rekon-judul" aria-describedby="peringatan-hapus-rekon-isi">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="title" id="peringatan-hapus-rekon-judul">Hapus periode rekonsiliasi?</div>
+        <div class="sub" id="peringatan-hapus-rekon-sub">—</div>
+      </div>
+      <button class="modal-x" type="button" data-tutup-hapus-rekon aria-label="Tutup">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="note note-warn" id="peringatan-hapus-rekon-isi">
+        Tindakan tidak dapat dibatalkan. Dokumen Rekap, BA, dan BAP untuk periode ini ikut dihapus, tetapi data BKU/transaksi tidak berubah.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-tutup-hapus-rekon>Batal</button>
+      <button class="btn btn-danger" type="button" id="konfirmasi-hapus-rekon">Hapus Periode</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var dialog = document.getElementById('peringatan-hapus-rekon');
+  if (!dialog) return;
+  var sub = document.getElementById('peringatan-hapus-rekon-sub');
+  var tombolKonfirmasi = document.getElementById('konfirmasi-hapus-rekon');
+  var formHapus = null;
+  document.querySelectorAll('.tombol-hapus-rekon').forEach(function (tombol) {
+    tombol.addEventListener('click', function () {
+      formHapus = tombol.closest('form');
+      sub.textContent = tombol.dataset.label || '—';
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', 'open');
+    });
+  });
+  dialog.querySelectorAll('[data-tutup-hapus-rekon]').forEach(function (tombol) {
+    tombol.addEventListener('click', function () {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    });
+  });
+  dialog.addEventListener('click', function (event) {
+    if (event.target === dialog && typeof dialog.close === 'function') dialog.close();
+  });
+  tombolKonfirmasi.addEventListener('click', function () {
+    if (!formHapus) return;
+    if (typeof formHapus.requestSubmit === 'function') formHapus.requestSubmit();
+    else formHapus.submit();
+  });
+})();
+</script>
 {% endblock %}
