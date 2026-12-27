@@ -65,12 +65,29 @@
       </div>
     </div>
 
-    <iframe
-      class="rekon-preview-frame"
-      src="{% url 'bridge:rekon_pdf' rekon.pk %}?dok={{ dok }}"
-      title="Pratinjau PDF rekonsiliasi {{ rekon.label_periode }}"
-      loading="eager"
-    ></iframe>
+    <div class="rekon-preview-wrap">
+      <iframe
+        class="rekon-preview-frame"
+        src="{% url 'bridge:rekon_pdf' rekon.pk %}?dok={{ dok }}"
+        title="Pratinjau PDF rekonsiliasi {{ rekon.label_periode }}"
+        loading="eager"
+      ></iframe>
+      <div class="rekon-loading" id="rekon-pdf-loading" aria-live="polite" aria-busy="true">
+        <div class="rekon-loading-sheet" aria-hidden="true">
+          <span class="rekon-skel rekon-skel-title"></span>
+          <span class="rekon-skel rekon-skel-line w80"></span>
+          <span class="rekon-skel rekon-skel-line w95"></span>
+          <span class="rekon-skel rekon-skel-line w75"></span>
+          <span class="rekon-skel rekon-skel-table"></span>
+          <span class="rekon-skel rekon-skel-line w90"></span>
+          <span class="rekon-skel rekon-skel-line w60"></span>
+        </div>
+        <div class="rekon-loading-status">
+          <span class="rekon-spinner" aria-hidden="true"></span>
+          <span>Memuat pratinjau PDF…</span>
+        </div>
+      </div>
+    </div>
     <div class="rekon-frame-note">
       Pratinjau PDF dihitung langsung dari data terbaru. Bila browser tidak menampilkan PDF di dalam halaman,
       gunakan tombol <strong>Buka PDF di Tab Baru</strong> atau <strong>Unduh PDF</strong>.
@@ -181,6 +198,23 @@
 {% block scripts %}
 <script>
 (function () {
+  var frame = document.querySelector('.rekon-preview-frame');
+  var overlay = document.getElementById('rekon-pdf-loading');
+  if (frame && overlay) {
+    function sembunyikanLoading() {
+      overlay.classList.add('rekon-loading-siap');
+      overlay.setAttribute('aria-busy', 'false');
+      window.setTimeout(function () { overlay.hidden = true; }, 350);
+    }
+    frame.addEventListener('load', sembunyikanLoading);
+    // Bila PDF sudah terlanjur selesai sebelum script berjalan:
+    try {
+      if (frame.contentWindow && frame.contentWindow.document && frame.contentWindow.document.readyState === 'complete') {
+        sembunyikanLoading();
+      }
+    } catch (e) { /* plugin PDF: abaikan, event load tetap menangani */ }
+  }
+
   var dialog = document.getElementById('peringatan-hapus-rekon');
   if (!dialog) return;
   var sub = document.getElementById('peringatan-hapus-rekon-sub');

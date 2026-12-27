@@ -964,6 +964,39 @@ details.diff pre { background: var(--surface-2); border: 1px solid var(--line); 
   width: 100%; height: 80vh; min-height: 540px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--surface-2); display: block;
 }
+/* Skeleton loading pratinjau PDF: kerangka halaman F4 berdenyut halus di atas iframe,
+   hilang begitu PDF selesai dimuat (event load iframe). */
+.rekon-preview-wrap { position: relative; }
+.rekon-loading {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 24px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); overflow: hidden;
+  transition: opacity .3s ease;
+}
+.rekon-loading.rekon-loading-siap { opacity: 0; pointer-events: none; }
+.rekon-loading-sheet {
+  width: min(100%, 420px); max-height: 78%; aspect-ratio: 216 / 330; max-width: 100%;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px;
+  box-shadow: var(--shadow); padding: 22px 20px; display: flex; flex-direction: column; gap: 9px;
+}
+.rekon-skel { display: block; border-radius: 5px; background: linear-gradient(90deg, var(--surface-3) 25%, var(--line-2) 50%, var(--surface-3) 75%); background-size: 200% 100%; animation: rekon-skel-shimmer 1.4s ease-in-out infinite; }
+.rekon-skel-title { height: 18px; width: 55%; margin-bottom: 4px; }
+.rekon-skel-line { height: 10px; }
+.rekon-skel-table { height: 110px; margin: 6px 0; }
+.w80 { width: 80%; } .w95 { width: 95%; } .w75 { width: 75%; } .w90 { width: 90%; } .w60 { width: 60%; }
+@keyframes rekon-skel-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.rekon-loading-status { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.rekon-spinner {
+  width: 18px; height: 18px; flex: 0 0 auto; border-radius: 50%;
+  border: 3px solid var(--primary-100); border-top-color: var(--primary);
+  animation: rekon-spin .8s linear infinite;
+}
+@keyframes rekon-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .rekon-skel, .rekon-spinner { animation: none; }
+  .rekon-loading { transition: none; }
+}
 .rekon-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .rekon-summary-item { background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .rekon-summary-item .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; }
